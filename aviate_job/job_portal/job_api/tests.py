@@ -1,3 +1,75 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.test import APIClient
 
-# Create your tests here.
+from .models import Candidate
+
+
+class CandidateStatusAPITests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="reviewer", password="test-password"
+        )
+        self.candidate = Candidate.objects.create(
+            first_name="Ari",
+            last_name="Patel",
+            email_address="ari@example.com",
+            mobile_number="+14155552671",
+        )
+        self.url = f"/api/candidates/{self.candidate.pk}/status/"
+        self.client = APIClient()
+
+    def test_patch_updates_status_for_authenticated_reviewer(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.patch(self.url, {"status": Candidate.ACC}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"id": self.candidate.pk, "status": Candidate.ACC})
+        self.candidate.refresh_from_db()
+        self.assertEqual(self.candidate.status, Candidate.ACC)
+
+    def test_invalid_status_returns_enum_error_and_does_not_update(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.patch(self.url, {"status": "UNKNOWN"}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "VALIDATION_ERROR")
+        self.candidate.refresh_from_db()
+        self.assertEqual(self.candidate.status, Candidate.AP)
+
+    def test_missing_candidate_returns_enum_error(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.patch("/api/candidates/99999/status/", {"status": Candidate.ACC}, format="json")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "CANDIDATE_NOT_FOUND")
+
+    def test_status_update_requires_authentication(self):
+        response = self.client.patch(self.url, {"status": Candidate.ACC}, format="json")
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["code"], "AUTHENTICATION_REQUIRED")
+
+    def test_get_is_not_allowed_and_does_not_update_status(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.json()["code"], "METHOD_NOT_ALLOWED")
+        self.candidate.refresh_from_db()
+        self.assertEqual(self.candidate.status, Candidate.AP)
+
+    def test_candidate_detail_renders_status_patch_controls(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get(f"/api/candidate-info/{self.candidate.pk}/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'data-url="{self.url}"')
+        self.assertContains(response, 'candidate-status.js')
+        self.assertContains(response, 'value="ACCEPT"')
+        self.assertContains(response, 'value="REJECT"')
