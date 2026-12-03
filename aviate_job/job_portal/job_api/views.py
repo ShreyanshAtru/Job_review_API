@@ -1,15 +1,18 @@
 from http.client import HTTPResponse
-from django.shortcuts import render
+
+from django.shortcuts import get_object_or_404, render
 from .models import Candidate
-from rest_framework.response import Response 
+from .errors import CandidateNotFound
 from .serializers import CandidateSerializer, StatusSerializer
-from rest_framework.decorators import api_view
-from django.core.files import File
-from .forms import CandidateForm
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework import status
 
 # Create your views here.
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def showall(request):
     candidates = Candidate.objects.all()
     serializer = CandidateSerializer(candidates, many=True)
@@ -18,8 +21,9 @@ def showall(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def candidate_info(request,pk):
-    aplicant = Candidate.objects.get(id=pk)
+    aplicant = get_object_or_404(Candidate, id=pk)
     serializer = CandidateSerializer(aplicant, many=False)
     candidate_data = serializer.data
     # return Response(serializer.data)
@@ -41,25 +45,15 @@ def readfile(request):
        print (contents)
     return HTTPResponse()   
 
-@api_view(['GET'])
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
 def accept_or_reject(request,pk):
-    # import pdb
-    # pdb.set_trace()
-    # serializer = CandidateSerializer(data=request.data)
-    # if request.method == 'POST':
-    #     current_user = Candidate.objects.get(pk=id)
-    #     form = CandidateForm(request.POST)
-    #     if form.is_valid():
-    #         form.save()
-    # return HTTPResponse('<h1>{{current_user}}</h1>')
+    try:
+        candidate = Candidate.objects.get(pk=pk)
+    except Candidate.DoesNotExist as exc:
+        raise CandidateNotFound() from exc
 
-    import pdb
-    pdb.set_trace()
-    data_to_change = {'status': request.data.get("status")}
-    # Partial update of the data
-    user = request.user
-    serializer = StatusSerializer(user, data=data_to_change, partial=True)
-    if serializer.is_valid():
-        (serializer.save())
-    obj = serializer.data
-    return render(request, template_name="index.html" ,context={'obj':obj})
+    serializer = StatusSerializer(candidate, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response({"id": candidate.pk, "status": candidate.status}, status=status.HTTP_200_OK)

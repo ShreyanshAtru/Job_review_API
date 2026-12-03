@@ -1,4 +1,3 @@
-from telnetlib import STATUS
 from rest_framework import serializers
 from .models import Candidate 
 
@@ -13,11 +12,6 @@ class CandidateSerializer(serializers.ModelSerializer):
 
 
 class StatusSerializer(serializers.ModelSerializer):
-   class Meta:
+    class Meta:
         model = Candidate
         fields = ('status',)
-
-   def update(self, instance, validated_data): 
-        instance.name = validated_data.get('status', instance.status)
-        instance.save()
-        return instance
