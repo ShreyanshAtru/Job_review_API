@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ candidate.first_name }} {{ candidate.last_name }} · TalentDesk{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'show-all-candidate' %}">← <span>Back to candidates</span></a>
+  <section class="detail-card" aria-labelledby="candidate-name">
+    <div class="detail-hero">
+      <div class="detail-person">
+        {% if candidate.image %}<img class="detail-avatar" src="{{ candidate.image }}" alt="Profile photo of {{ candidate.first_name }} {{ candidate.last_name }}">{% else %}<span class="detail-avatar avatar-fallback" aria-hidden="true">{{ candidate.first_name|first|upper }}{{ candidate.last_name|first|upper }}</span>{% endif %}
+        <div><p class="eyebrow">CANDIDATE PROFILE</p><h1 id="candidate-name">{{ candidate.first_name }} {{ candidate.last_name }}</h1><p class="detail-experience">{{ candidate.professinal_expeience }} year{{ candidate.professinal_expeience|pluralize }} of experience</p></div>
+      </div>
+      <div class="detail-status"><span class="row-label">APPLICATION STATUS</span><span id="candidate-status" class="status-pill status-{{ candidate.status|lower }}">{{ candidate.status }}</span></div>
+    </div>
+    <div class="detail-body">
+      <section class="detail-section" aria-labelledby="contact-heading"><div class="section-heading"><span class="section-icon">⌖</span><h2 id="contact-heading">Contact information</h2></div><dl class="detail-grid">
+        <div><dt>Email address</dt><dd><a href="mailto:{{ candidate.email_address }}">{{ candidate.email_address }}</a></dd></div>
+        <div><dt>Phone number</dt><dd><a href="tel:{{ candidate.mobile_number }}">{{ candidate.mobile_number }}</a></dd></div>
+      </dl></section>
+      <section class="detail-section" aria-labelledby="skills-heading"><div class="section-heading"><span class="section-icon">✳</span><h2 id="skills-heading">Skills &amp; experience</h2></div><p class="detail-copy">{{ candidate.skills_set|default:'No skills have been added yet.'|linebreaksbr }}</p></section>
+      <section class="detail-section resume-section" aria-labelledby="resume-heading"><div class="section-heading"><span class="section-icon">▤</span><h2 id="resume-heading">Resume</h2></div>
+        {% if candidate.document %}<a class="resume-link" href="{{ candidate.document }}" target="_blank" rel="noopener"><span class="resume-file-icon">PDF</span><span><strong>View attached resume</strong><small>Opens in a new tab</small></span><span class="resume-arrow">↗</span></a>{% else %}<p class="detail-copy">No resume attached.</p>{% endif %}
+      </section>
+      <section class="decision-panel" aria-labelledby="decision-heading">
+        <div><p class="eyebrow">NEXT STEP</p><h2 id="decision-heading">Record your decision</h2><p>Update this candidate’s application status.</p></div>
+        <form id="status-form" class="decision-actions" data-url="{% url 'candidate-status' candidate.id %}">
+          {% csrf_token %}
+          <button class="button button-accept" type="submit" name="status" value="ACCEPT"><span>✓</span> Accept</button>
+          <button class="button button-reject" type="submit" name="status" value="REJECT"><span>×</span> Reject</button>
+        </form>
+        <p id="status-message" class="form-message" role="status" aria-live="polite" tabindex="-1"></p>
+      </section>
+    </div>
+  </section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/candidate-status.js' %}" defer></script>{% endblock %}

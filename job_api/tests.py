@@ -15,9 +15,47 @@ class CandidateStatusAPITests(TestCase):
             last_name="Patel",
             email_address="ari@example.com",
             mobile_number="+14155552671",
+            assigned_reviewer=self.user,
         )
         self.url = f"/api/candidates/{self.candidate.pk}/status/"
         self.client = APIClient()
+
+    def test_candidate_dashboard_only_shows_assigned_candidates(self):
+        other_user = get_user_model().objects.create_user(username="another-reviewer")
+        Candidate.objects.create(
+            first_name="Sam",
+            last_name="Lee",
+            email_address="sam@example.com",
+            mobile_number="+14155552672",
+            assigned_reviewer=other_user,
+        )
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get("/api/show-all-candidate/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ari Patel")
+        self.assertNotContains(response, "Sam Lee")
+
+    def test_reviewer_cannot_open_another_users_candidate(self):
+        other_user = get_user_model().objects.create_user(username="another-reviewer")
+        other_candidate = Candidate.objects.create(
+            first_name="Sam",
+            last_name="Lee",
+            email_address="sam@example.com",
+            mobile_number="+14155552672",
+            assigned_reviewer=other_user,
+        )
+        self.client.force_authenticate(self.user)
+
+        response = self.client.patch(
+            f"/api/candidates/{other_candidate.pk}/status/",
+            {"status": Candidate.ACC},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["code"], "CANDIDATE_NOT_FOUND")
 
     def test_patch_updates_status_for_authenticated_reviewer(self):
         self.client.force_authenticate(self.user)

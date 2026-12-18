@@ -1,0 +1,21 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Account · TalentDesk{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="auth-body">
+  <main class="auth-layout">
+    <a class="auth-brand" href="{% url 'login' %}"><span class="brand-mark">T</span><span>talentdesk</span></a>
+    <section class="auth-card">
+      <div class="auth-heading"><span class="auth-symbol">✦</span><p class="eyebrow">TALENTDESK WORKSPACE</p><h1>{% block heading %}Welcome back{% endblock %}</h1><p>{% block subheading %}Sign in to continue to your hiring workspace.{% endblock %}</p></div>
+      {% if form.non_field_errors %}<div class="auth-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% block auth_content %}{% endblock %}
+    </section>
+    <p class="auth-footnote">Secure access for your hiring team</p>
+  </main>
+</body>
+</html>

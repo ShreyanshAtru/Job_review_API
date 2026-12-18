@@ -1,0 +1,25 @@
+{% extends 'registration/auth_base.html' %}
+{% block title %}Create account · TalentDesk{% endblock %}
+{% block heading %}Create your account{% endblock %}
+{% block subheading %}Join the hiring workspace to review candidate applications.{% endblock %}
+{% block auth_content %}
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    <label for="id_username">Username</label>
+    {{ form.username }}
+    {% if form.username.help_text %}<span class="field-help">{{ form.username.help_text|safe }}</span>{% endif %}
+    {% if form.username.errors %}<span class="field-error">{{ form.username.errors }}</span>{% endif %}
+    <label for="id_email">Email address</label>
+    {{ form.email }}
+    {% if form.email.errors %}<span class="field-error">{{ form.email.errors }}</span>{% endif %}
+    <label for="id_password1">Password</label>
+    {{ form.password1 }}
+    {% if form.password1.help_text %}<span class="field-help">{{ form.password1.help_text|safe }}</span>{% endif %}
+    {% if form.password1.errors %}<span class="field-error">{{ form.password1.errors }}</span>{% endif %}
+    <label for="id_password2">Confirm password</label>
+    {{ form.password2 }}
+    {% if form.password2.errors %}<span class="field-error">{{ form.password2.errors }}</span>{% endif %}
+    <button class="button auth-submit" type="submit">Create account <span>→</span></button>
+  </form>
+  <div class="auth-links auth-link-stack"><span>Already have an account? <a href="{% url 'login' %}">Sign in</a></span></div>
+{% endblock %}

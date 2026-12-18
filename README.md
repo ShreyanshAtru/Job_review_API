@@ -20,10 +20,13 @@ Python · Django · Django REST Framework · SQLite · Django templates · djang
 
 | Path | Purpose |
 | --- | --- |
-| `aviate_job/job_portal/manage.py` | Django command entry point |
-| `aviate_job/job_portal/job_api/` | Candidate model, serializers, views, and routes |
-| `aviate_job/job_portal/job_portal/` | Project settings and root URL configuration |
-| `aviate_job/job_portal/template/` | Candidate list and detail templates |
+| `manage.py` | Django command entry point |
+| `config/` | Project settings, root URL configuration, and ASGI/WSGI entry points |
+| `job_api/` | Candidate app: models, serializers, views, routes, and migrations |
+| `templates/` | Candidate list and detail templates |
+| `static/` | CSS and JavaScript assets |
+| `media/` | Uploaded profile images and documents |
+| `documents/` | Sample resume files |
 
 ## Development setup notes
 
@@ -49,16 +52,21 @@ source .venv/bin/activate
 .venv\Scripts\Activate.ps1
 ```
 
-After installing the dependencies, initialize the database from the directory containing `manage.py`:
+After installing the dependencies, run these commands from the repository root:
 
 ```bash
-cd aviate_job/job_portal
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/admin/` to add candidate records, then visit `http://127.0.0.1:8000/api/show-all-candidate/`.
+Open `http://127.0.0.1:8000/admin/` to add candidate records. Sign in to the review workspace at `http://127.0.0.1:8000/accounts/login/`, then visit `http://127.0.0.1:8000/api/show-all-candidate/`. Create a reviewer account with `python manage.py createsuperuser` if needed.
+
+The sign-in page includes a password reset flow at `/accounts/password_reset/`. In local development, reset emails are printed in the `runserver` console. Configure a real Django email backend before using password resets outside local development.
+
+New reviewers can create an account themselves at `/accounts/register/` or use **Create an account** on the sign-in page. Registration signs them in automatically and grants reviewer access only, not staff or administrator privileges.
+
+Each reviewer sees only candidates assigned to their account. Assign candidates to reviewers in Django admin using the **Assigned reviewer** field. Existing candidates are left unassigned by the migration and will not appear on a reviewer dashboard until assigned.
 
 ## Main routes
 
@@ -74,7 +82,7 @@ For example, after the local server is running:
 curl http://127.0.0.1:8000/api/show-all-candidate/
 ```
 
-This route returns an HTML page.
+This route returns an HTML page. Django project files and the `job_api` app live directly in the repository root so commands work without entering a nested project directory.
 
 ## Project status
 
