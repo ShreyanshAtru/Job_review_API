@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from .models import Candidate
@@ -111,3 +112,40 @@ class CandidateStatusAPITests(TestCase):
         self.assertContains(response, 'candidate-status.js')
         self.assertContains(response, 'value="ACCEPT"')
         self.assertContains(response, 'value="REJECT"')
+
+
+class AccountFlowLinkTests(TestCase):
+    def test_login_registration_and_reset_pages_link_to_each_other(self):
+        login_response = self.client.get(reverse("login"))
+        self.assertEqual(login_response.status_code, 200)
+        self.assertContains(login_response, f'href="{reverse("register")}"')
+        self.assertContains(login_response, f'href="{reverse("password_reset")}"')
+        self.assertContains(login_response, 'href="/static/css/app.css"')
+
+        registration_response = self.client.get(reverse("register"))
+        self.assertEqual(registration_response.status_code, 200)
+        self.assertContains(registration_response, f'href="{reverse("login")}"')
+
+        reset_response = self.client.get(reverse("password_reset"))
+        self.assertEqual(reset_response.status_code, 200)
+        self.assertContains(reset_response, f'href="{reverse("login")}"')
+
+    def test_registration_creates_reviewer_and_signs_them_in(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "new-reviewer",
+                "email": "new-reviewer@example.com",
+                "password1": "VeryComplex!Temp-0927",
+                "password2": "VeryComplex!Temp-0927",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("show-all-candidate"),
+            fetch_redirect_response=False,
+        )
+        user = get_user_model().objects.get(username="new-reviewer")
+        self.assertFalse(user.is_staff)
+        self.assertEqual(str(self.client.session["_auth_user_id"]), str(user.pk))
