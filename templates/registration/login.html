@@ -1,0 +1,16 @@
+{% extends 'registration/auth_base.html' %}
+{% block title %}Log in · TalentDesk{% endblock %}
+{% block auth_content %}
+  <form method="post" class="auth-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="id_username">Username</label>
+    {{ form.username }}
+    {% if form.username.errors %}<span class="field-error">{{ form.username.errors }}</span>{% endif %}
+    <label for="id_password">Password</label>
+    {{ form.password }}
+    {% if form.password.errors %}<span class="field-error">{{ form.password.errors }}</span>{% endif %}
+    <button class="button auth-submit" type="submit">Sign in <span>→</span></button>
+  </form>
+  <div class="auth-links auth-link-stack"><a href="{% url 'password_reset' %}">Forgot your password?</a><span>New to TalentDesk? <a href="{% url 'register' %}">Create an account</a></span></div>
+{% endblock %}

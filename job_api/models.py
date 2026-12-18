@@ -1,10 +1,6 @@
-from argparse import _CountAction
-from email.mime import image
-from random import choices
-from secrets import choice
+from django.conf import settings
 from django.db import models
 from phonenumber_field.modelfields import PhoneNumberField
-import datetime
 
 # Create your models here.
 
@@ -28,6 +24,13 @@ class Candidate(models.Model):
     ]
     status = models.CharField(max_length=7, choices=STATUS_CHOICES,default=AP)
     document = models.FileField(upload_to='documents/',blank=True)
+    assigned_reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        related_name='assigned_candidates',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
 
 
     def __str__(self):
