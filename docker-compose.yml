@@ -1,0 +1,103 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-resume_app}
+      POSTGRES_USER: ${POSTGRES_USER:-resume_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-password}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 120s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-only-change-before-deploying}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      DJANGO_DATABASE_URL: postgresql://${POSTGRES_USER:-resume_app}:${POSTGRES_PASSWORD:-local-only-password}@postgres:5432/${POSTGRES_DB:-resume_app}
+      TALENT_API_URL: http://api:8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/app/config
+      - ./job_api:/app/job_api
+      - ./templates:/app/templates
+      - ./static:/app/static
+      - ./manage.py:/app/manage.py
+      - profile_media:/app/media
+      - private_resumes:/app/private_uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/accounts/login/', timeout=2)"]
+      interval: 120s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+    command: sh -c "alembic upgrade head && uvicorn talent_api.main:app --host 0.0.0.0 --port 8000 --reload"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-only-change-before-deploying}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resume_app}:${POSTGRES_PASSWORD:-local-only-password}@postgres:5432/${POSTGRES_DB:-resume_app}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./src:/app/src
+      - ./migrations:/app/migrations
+      - ./alembic.ini:/app/alembic.ini
+      - private_resumes:/app/private_uploads
+    depends_on:
+      web:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: celery -A talent_api.tasks.celery_app:celery_app worker --loglevel=INFO
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-only-change-before-deploying}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-resume_app}:${POSTGRES_PASSWORD:-local-only-password}@postgres:5432/${POSTGRES_DB:-resume_app}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./src:/app/src
+      - private_resumes:/app/private_uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  profile_media:
+  private_resumes:

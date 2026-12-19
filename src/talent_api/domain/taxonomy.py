@@ -1,0 +1,16 @@
+SKILL_ALIASES = {
+    "reactjs": "React",
+    "react.js": "React",
+    "react": "React",
+    "nodejs": "Node.js",
+    "node.js": "Node.js",
+    "node": "Node.js",
+    "postgresql": "PostgreSQL",
+    "postgres": "PostgreSQL",
+    "k8s": "Kubernetes",
+    "amazonwebservices": "AWS",
+    "aws": "AWS",
+    "javascript": "JavaScript",
+    "typescript": "TypeScript",
+    "python": "Python",
+}

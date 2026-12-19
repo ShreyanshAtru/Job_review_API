@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=1">{% endblock %}
+{% block title %}My resume workspace · TalentDesk{% endblock %}
+{% block content %}
+  <section class="welcome-row jobseeker-welcome">
+    <div>
+      <p class="eyebrow">YOUR PERSONAL WORKSPACE</p>
+      <h1>Welcome, {{ display_name }}</h1>
+      <p class="intro">Keep your profile and resume ready for your next opportunity.</p>
+    </div>
+    <a class="button button-primary" href="#resume-upload">Add your resume <span>↑</span></a>
+  </section>
+
+  <section class="workspace-grid">
+    <article class="workspace-card profile-card">
+      <div class="workspace-card-heading">
+        <div><p class="eyebrow">YOUR PROFILE</p><h2>Personal details</h2></div>
+        <span class="profile-avatar-large">
+          {% if profile.profile_picture %}<img src="{{ profile.profile_picture.url }}" alt="Profile picture for {{ display_name }}">{% else %}{{ display_name|first|upper }}{% endif %}
+        </span>
+      </div>
+      <dl class="profile-details">
+        <div><dt>Name</dt><dd>{{ request.user.get_full_name|default:request.user.username }}</dd></div>
+        <div><dt>Email</dt><dd>{{ request.user.email|default:"Add an email address" }}</dd></div>
+        <div><dt>Account</dt><dd>Private job-seeker workspace</dd></div>
+      </dl>
+      <form method="post" enctype="multipart/form-data" class="upload-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_profile_picture">
+        <label for="id_first_name">First name</label>
+        {{ profile_form.first_name }}
+        {% if profile_form.first_name.errors %}<p class="field-error">{{ profile_form.first_name.errors }}</p>{% endif %}
+        <label for="id_last_name">Last name</label>
+        {{ profile_form.last_name }}
+        {% if profile_form.last_name.errors %}<p class="field-error">{{ profile_form.last_name.errors }}</p>{% endif %}
+        <label for="id_email">Email address</label>
+        {{ profile_form.email }}
+        {% if profile_form.email.errors %}<p class="field-error">{{ profile_form.email.errors }}</p>{% endif %}
+        <label for="id_profile_picture">Profile picture</label>
+        {{ profile_form.profile_picture }}
+        {% if profile_form.profile_picture.errors %}<p class="field-error">{{ profile_form.profile_picture.errors }}</p>{% endif %}
+        <p class="field-help">Upload a supported image up to 3 MB.</p>
+        <button class="button button-secondary" type="submit">Save profile</button>
+      </form>
+    </article>
+
+    <article class="workspace-card resume-card" id="resume-upload">
+      <div class="workspace-card-heading">
+        <div><p class="eyebrow">YOUR RESUME</p><h2>Resume library</h2></div>
+        <span class="workspace-icon" aria-hidden="true">▤</span>
+      </div>
+      <p class="card-description">Upload a PDF or DOCX resume. Your files are private to your account.</p>
+      <form method="post" enctype="multipart/form-data" class="upload-form resume-upload-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="upload_resume">
+        <label for="id_file">Choose a resume</label>
+        {{ resume_form.file }}
+        {% if resume_form.file.errors %}<p class="field-error">{{ resume_form.file.errors }}</p>{% endif %}
+        <p class="field-help">PDF or DOCX, up to 10 MB. Resume analysis is not available yet.</p>
+        <button class="button button-primary" type="submit">Upload resume <span>↑</span></button>
+      </form>
+      <div class="resume-list">
+        <h3>Uploaded files <span>{{ resumes|length }}</span></h3>
+        {% if resume_error %}
+          <div class="resume-empty"><strong>Resume service unavailable</strong><p>{{ resume_error }}</p></div>
+        {% elif resumes %}
+          {% for resume in resumes %}
+            <div class="resume-item">
+              <span class="resume-file-icon">{{ resume.display_name|slice:"-4:"|upper }}</span>
+              <span class="resume-item-copy"><strong>{{ resume.display_name }}</strong><small>Added {{ resume.created_at|date:"M j, Y" }}</small></span>
+              <a class="resume-download" href="{% url 'resume-download' resume.id %}" aria-label="Download {{ resume.display_name }}">↓</a>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="resume-empty"><span aria-hidden="true">↥</span><strong>No resume uploaded yet</strong><p>Add a resume to start building your job-search profile.</p></div>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  <section class="next-step-card">
+    <span class="next-step-icon" aria-hidden="true">✦</span>
+    <div><p class="eyebrow">NEXT STEP</p><h2>Get your resume ready for a job</h2><p>Job description comparison and evidence-based suggestions are coming soon.</p></div>
+    <span class="coming-soon-pill">Coming soon</span>
+  </section>
+{% endblock %}

@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{{ candidate.first_name }} {{ candidate.last_name }} · TalentDesk{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'show-all-candidate' %}">← <span>Back to candidates</span></a>
+  <a class="back-link" href="{% url 'dashboard' %}">← <span>Back to your workspace</span></a>
   <section class="detail-card" aria-labelledby="candidate-name">
     <div class="detail-hero">
       <div class="detail-person">

@@ -1,0 +1,22 @@
+{
+  "experience": [
+    {
+      "title": "Backend Engineer",
+      "employer": "Example One",
+      "start_date": "2020-01",
+      "end_date": "2021-12",
+      "evidence": [
+        {"source_page": 1, "evidence_quote": "Backend Engineer at Example One, Jan 2020 - Dec 2021"}
+      ]
+    },
+    {
+      "title": "Platform Consultant",
+      "employer": "Example Two",
+      "start_date": "2021-01",
+      "end_date": "2022-06",
+      "evidence": [
+        {"source_page": 2, "evidence_quote": "Platform Consultant, Jan 2021 - Jun 2022"}
+      ]
+    }
+  ]
+}
