@@ -1,0 +1,8 @@
+{
+  "page": 1,
+  "columns": [
+    "EXPERIENCE\nBackend Engineer at Example Co\nBuilt an internal API",
+    "SKILLS\nPython, PostgreSQL, React.js\nEDUCATION\nExample Institute"
+  ],
+  "expected_reading_order": "EXPERIENCE\nBackend Engineer at Example Co\nBuilt an internal API\nSKILLS\nPython, PostgreSQL, React.js\nEDUCATION\nExample Institute"
+}

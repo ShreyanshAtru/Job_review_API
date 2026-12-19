@@ -6,9 +6,14 @@ from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from job_api.auth_views import register
+from job_api import views as job_views
 
 
 urlpatterns = [
+    path('', job_views.dashboard, name='dashboard'),
+    path('dashboard/', job_views.dashboard, name='dashboard-page'),
+    path('profile/', job_views.dashboard, name='profile'),
+    path('resumes/<str:resume_id>/download/', job_views.download_resume, name='resume-download'),
     path('accounts/register/', register, name='register'),
     path('accounts/', include('django.contrib.auth.urls')),
     path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),

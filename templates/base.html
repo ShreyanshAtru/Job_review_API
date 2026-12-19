@@ -6,19 +6,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
   <title>{% block title %}TalentDesk{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=4">
+  {% block extra_styles %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="topbar">
-    <a class="brand" href="{% url 'show-all-candidate' %}" aria-label="TalentDesk home">
+    <a class="brand" href="{% url 'dashboard' %}" aria-label="TalentDesk home">
       <span class="brand-mark">T</span><span>talentdesk</span>
     </a>
     <div class="topbar-right">
-      <span class="workspace-label"><span class="online-dot"></span>Hiring workspace</span>
+      <span class="workspace-label"><span class="online-dot"></span>Resume workspace</span>
       {% if request.user.is_authenticated %}
         <div class="user-menu">
-          <span class="user-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+          {% if profile.profile_picture %}<img class="user-avatar user-avatar-image" src="{{ profile.profile_picture.url }}" alt="">{% else %}<span class="user-avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>{% endif %}
           <span class="user-name">{{ request.user.get_short_name|default:request.user.username }}</span>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
@@ -37,7 +38,7 @@
       </div>
     {% endif %}
     {% block content %}{% endblock %}
-    <footer class="page-footer"><span>TalentDesk</span><span>Candidate review workspace</span></footer>
+    <footer class="page-footer"><span>TalentDesk</span><span>Personal resume workspace</span></footer>
   </main>
   {% block scripts %}{% endblock %}
 </body>

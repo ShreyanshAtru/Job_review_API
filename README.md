@@ -1,90 +1,60 @@
-# Job Review API
+# Talent Resume Coach
 
-A Django project for reviewing candidate profiles and their job application status. It brings contact details, skills, experience, a profile image, and a resume attachment into one candidate record.
+This repository is transitioning from a Django recruiter-review prototype to a **private resume coach for job seekers**. The target workflow is to upload a resume, provide a job description, review an evidence-backed fit report, and create a truthful job-specific resume version.
 
-The project uses Django REST Framework serializers alongside Django templates. The candidate list and detail routes currently return **HTML pages**.
+The Django app provides registration, login, password reset, and a private job-seeker dashboard with profile-picture and PDF/DOCX resume uploads. Resume files are stored outside the public media directory and can only be downloaded by their owner. Parsing, job comparison, and tailored exports are still to come. FastAPI provides health checks, Django SimpleJWT access-token validation, and strict Pydantic resume-profile schemas.
 
-## What is included
+## Current stack
 
-- A candidate model with contact information, skills, experience, an image, and a document attachment.
-- Stored application statuses: `Apply`, `APPLIED`, `ACCEPT`, and `REJECT`.
-- A page listing candidates and a detail page for an individual candidate.
-- Django admin registration for creating and maintaining candidate records.
-- SQLite storage and local media handling.
+Python · Django · Django REST Framework · FastAPI · Pydantic v2 · SQLAlchemy async · PostgreSQL · Redis · Celery · SQLite for local Django-only development
 
-## Stack
-
-Python · Django · Django REST Framework · SQLite · Django templates · django-phonenumber-field · django-cors-headers · Pillow
-
-## Project layout
+## Repository layout
 
 | Path | Purpose |
 | --- | --- |
-| `manage.py` | Django command entry point |
-| `config/` | Project settings, root URL configuration, and ASGI/WSGI entry points |
-| `job_api/` | Candidate app: models, serializers, views, routes, and migrations |
-| `templates/` | Candidate list and detail templates |
-| `static/` | CSS and JavaScript assets |
-| `media/` | Uploaded profile images and documents |
-| `documents/` | Sample resume files |
+| `config/`, `manage.py` | Transitional Django UI and account service |
+| `job_api/` | Existing recruiter-review app and tests |
+| `src/talent_api/` | FastAPI routes, settings, JWT validation, resume schemas, and Celery app |
+| `tests/` | API and schema tests with edge-case fixtures |
+| `templates/`, `static/` | Current Django UI |
+| `docker-compose.yml`, `Dockerfile` | Local Django, FastAPI, PostgreSQL, Redis, and Celery services |
+| `docs/` | Product plan and architecture decision records |
 
-## Development setup notes
+## Start the local stack
 
-Compatible dependency versions have not yet been captured in a manifest. The source requires `Django`, `djangorestframework`, `django-cors-headers`, `django-phonenumber-field`, `phonenumbers`, and `Pillow`. Install compatible versions in a virtual environment before running the Django commands below.
-
-These notes follow the checked-in project structure; installation and application startup have not been tested.
+Install Docker Desktop, copy the environment template, then start the services:
 
 ```bash
-git clone https://github.com/ShreyanshAtru/Job_review_API.git
-cd Job_review_API
-python -m venv .venv
+cp .env.example .env
+docker compose up --build
 ```
 
-Activate the environment:
+The Django sign-in page is at `http://localhost:8000/accounts/login/`; registration is at `http://localhost:8000/accounts/register/`, and the personal dashboard is at `http://localhost:8000/`. The FastAPI service is at `http://localhost:8001/`; health endpoints are `/health/live` and `/health/ready`, and interactive API docs are at `/docs`.
+
+Create the first Django administrator in another terminal:
 
 ```bash
-# macOS / Linux
-source .venv/bin/activate
+docker compose exec web python manage.py createsuperuser
 ```
 
-```powershell
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-```
+The dashboard sends resume uploads to FastAPI, which stores each file in the private shared volume and records its owner, SHA-256 hash, and status. FastAPI also exposes authenticated `GET /api/v1/resumes`, `POST /api/v1/resumes`, and `GET /api/v1/resumes/{resume_id}/download` endpoints. The Django service calls them using a short-lived SimpleJWT access token; API clients can obtain a token from `POST http://localhost:8000/api/token/` and send it as `Authorization: Bearer <access-token>`.
 
-After installing the dependencies, run these commands from the repository root:
+Compose is configured for local development. Do not use its fallback secrets or local file volumes for production.
+
+## Run checks locally
 
 ```bash
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+python -m pip install -r requirements.txt
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+pytest
 ```
 
-Open `http://127.0.0.1:8000/admin/` to add candidate records. Sign in to the review workspace at `http://127.0.0.1:8000/accounts/login/`, then visit `http://127.0.0.1:8000/api/show-all-candidate/`. Create a reviewer account with `python manage.py createsuperuser` if needed.
+## CI
 
-The sign-in page includes a password reset flow at `/accounts/password_reset/`. In local development, reset emails are printed in the `runserver` console. Configure a real Django email backend before using password resets outside local development.
+GitHub Actions runs on pushes and pull requests. It checks Django configuration and migration drift, then runs the Django suite and FastAPI/schema tests. The current tests cover account navigation, reviewer isolation in the legacy app, JWT validation, date normalization, overlapping roles, skill aliases, and evidence quote validation.
 
-New reviewers can create an account themselves at `/accounts/register/` or use **Create an account** on the sign-in page. Registration signs them in automatically and grants reviewer access only, not staff or administrator privileges.
+## Product plan
 
-Each reviewer sees only candidates assigned to their account. Assign candidates to reviewers in Django admin using the **Assigned reviewer** field. Existing candidates are left unassigned by the migration and will not appear on a reviewer dashboard until assigned.
-
-## Main routes
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/show-all-candidate/` | Render the candidate list |
-| `GET` | `/api/candidate-info/<id>/` | Render details for an existing candidate |
-| Browser | `/admin/` | Manage candidates through Django admin |
-
-For example, after the local server is running:
-
-```bash
-curl http://127.0.0.1:8000/api/show-all-candidate/
-```
-
-This route returns an HTML page. Django project files and the `job_api` app live directly in the repository root so commands work without entering a nested project directory.
-
-## Project status
-
-This is a development prototype. The accept/reject route is unfinished and contains a debugging breakpoint. Stored candidate statuses can be managed through Django admin while that workflow is completed.
-
+See [the product and implementation plan](docs/product-and-implementation-plan.md) and [the Django/FastAPI boundary decision](docs/architecture/adr-0001-django-fastapi-boundary.md). Legacy candidate records are preserved in the local SQLite database and are not automatically exposed to new resume-coach accounts.
