@@ -168,7 +168,7 @@ class JobSeekerDashboardTests(TestCase):
         self.assertContains(response, "YOUR PERSONAL WORKSPACE")
         self.assertContains(response, "Resume library")
         self.assertContains(response, "Resume service unavailable")
-        self.assertContains(response, 'href="/static/css/dashboard.css?v=1"')
+        self.assertContains(response, 'href="/static/css/dashboard.css?v=2"')
         self.assertNotContains(response, "All candidates")
 
     def test_profile_route_opens_the_signed_in_users_workspace(self):
