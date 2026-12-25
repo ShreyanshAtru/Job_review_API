@@ -2,7 +2,7 @@ from http.client import HTTPResponse
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -33,8 +33,17 @@ def dashboard(request):
             except TalentApiError as exc:
                 messages.error(request, str(exc))
             else:
-                messages.success(request, "Resume uploaded. Parsing and job matching are coming next.")
+                messages.success(request, "Resume uploaded. Parsing and indexing have started in the background.")
                 return redirect("dashboard")
+    elif request.method == "POST" and request.POST.get("action") == "retry_resume":
+        resume_id = request.POST.get("resume_id", "")
+        try:
+            TalentApiClient().retry_resume(request.user, resume_id)
+        except TalentApiError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Resume parsing has been queued again.")
+        return redirect("dashboard")
     elif request.method == "POST" and request.POST.get("action") == "update_profile_picture":
         profile_form = JobSeekerProfileForm(
             request.POST, request.FILES, instance=profile, user=request.user
@@ -88,6 +97,23 @@ def download_resume(request, resume_id):
         "content-disposition", "attachment"
     )
     return response
+
+
+@login_required
+@require_GET
+def resume_statuses(request):
+    try:
+        resumes = TalentApiClient().list_resumes(request.user)
+    except TalentApiError:
+        return JsonResponse({"error": "Resume status is temporarily unavailable."}, status=503)
+    return JsonResponse(
+        {
+            "resumes": [
+                {"id": str(resume["id"]), "status": resume["status"]}
+                for resume in resumes
+            ]
+        }
+    )
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])

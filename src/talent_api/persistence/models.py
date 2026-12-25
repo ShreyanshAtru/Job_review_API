@@ -2,12 +2,36 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import Uuid
+from pgvector.sqlalchemy import Vector
 
 from talent_api.persistence.base import Base
+
+
+# Django owns this table. Keep only its key in this metadata so SQLAlchemy can
+# resolve the cross-service foreign key without treating the table as ours.
+Table(
+    "auth_user",
+    Base.metadata,
+    Column("id", BigInteger, primary_key=True),
+    info={"external": True},
+)
 
 
 class ResumeRecord(Base):
@@ -62,6 +86,25 @@ class ResumeProfileVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     resume: Mapped[ResumeRecord] = relationship(back_populates="profile_versions")
+
+
+class ResumeEmbedding(Base):
+    __tablename__ = "resume_embeddings"
+    __table_args__ = (
+        UniqueConstraint("resume_id", "chunk_index", name="uq_resume_embedding_chunk"),
+        Index("ix_resume_embeddings_resume", "resume_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    resume_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("resume_records.id", ondelete="CASCADE"), nullable=False
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    section: Mapped[str] = mapped_column(String(80), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding_model: Mapped[str] = mapped_column(String(80), nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class LegacyDjangoResume(Base):

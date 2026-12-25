@@ -37,9 +37,11 @@ Create the first Django administrator in another terminal:
 docker compose exec web python manage.py createsuperuser
 ```
 
-The dashboard sends resume uploads to FastAPI, which stores each file in the private shared volume and records its owner, SHA-256 hash, and status. FastAPI also exposes authenticated `GET /api/v1/resumes`, `POST /api/v1/resumes`, and `GET /api/v1/resumes/{resume_id}/download` endpoints. The Django service calls them using a short-lived SimpleJWT access token; API clients can obtain a token from `POST http://localhost:8000/api/token/` and send it as `Authorization: Bearer <access-token>`.
+The dashboard sends resume uploads to FastAPI, which stores each file in the private shared volume and records its owner, SHA-256 hash, and status. A Celery worker extracts selectable or OCR text from PDFs and DOCX text, removes common contact details and account identifiers, builds an evidence-backed profile, and sends section chunks to Jina. The worker stores the profile version and its 1024-dimensional pgvector embeddings in Neon/Postgres. Authenticated endpoints include `GET /api/v1/resumes`, `POST /api/v1/resumes`, `GET /api/v1/resumes/{resume_id}/profile`, `GET /api/v1/resumes/{resume_id}/download`, `POST /api/v1/search`, and `POST /api/v1/match`. The Django service calls them using a short-lived SimpleJWT access token; API clients can obtain a token from `POST http://localhost:8000/api/token/` and send it as `Authorization: Bearer <access-token>`.
 
 Compose is configured for local development. Do not use its fallback secrets or local file volumes for production.
+
+To use Neon locally, copy `.env.example` to `.env`, set `DJANGO_DATABASE_URL` to the branch's direct Neon URL, set `DATABASE_URL` to the pooled Neon URL, and set `DATABASE_URL_UNPOOLED` to the direct URL for Alembic migrations. Add `JINA_API_KEY` from the Jina dashboard. Compose applies migrations on startup; the worker handles newly uploaded resumes. The configured embedding model is `jina-embeddings-v3` at 1024 dimensions.
 
 ## Run checks locally
 

@@ -44,6 +44,14 @@ class TalentApiClient:
         )
         return response.json()
 
+    def retry_resume(self, user, resume_id: str) -> dict:
+        response = self._request(
+            "POST",
+            f"/api/v1/resumes/{resume_id}/retry",
+            headers=self._headers(user),
+        )
+        return response.json()
+
     def download_resume(self, user, resume_id: str) -> httpx.Response:
         return self._request(
             "GET",

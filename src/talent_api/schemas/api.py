@@ -11,6 +11,7 @@ class ResumeSummary(BaseModel):
     content_type: str
     size_bytes: int
     status: str
+    error_code: str | None = None
     complexity_route: str | None
     created_at: datetime
     updated_at: datetime
