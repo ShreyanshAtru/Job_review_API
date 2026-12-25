@@ -91,6 +91,7 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = 'TalentDesk <noreply@localhost>'
 TALENT_API_URL = os.environ.get('TALENT_API_URL', 'http://localhost:8001')
 TALENT_API_TIMEOUT = float(os.environ.get('TALENT_API_TIMEOUT', '15'))
+REDIS_URL = os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
 
 
 # Database

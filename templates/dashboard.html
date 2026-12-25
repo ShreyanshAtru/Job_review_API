@@ -60,7 +60,7 @@
         <p class="field-help">PDF or DOCX, up to 10 MB. PDFs use text extraction with OCR fallback; DOCX files use document text and tables. We redact contact details, split the resume by section, then create Jina embeddings for search.</p>
         <button class="button button-primary" type="submit">Upload resume <span>↑</span></button>
       </form>
-      <div class="resume-list" data-resume-status-url="{% url 'resume-statuses' %}">
+      <div class="resume-list" data-resume-status-url="{% url 'resume-statuses' %}" data-resume-events-url="{% url 'resume-status-events' %}">
         <h3>Uploaded files <span>{{ resumes|length }}</span></h3>
         <p class="resume-list-help">Upload another resume any time. Active parsing statuses update automatically.</p>
         {% if resume_error %}
@@ -103,4 +103,4 @@
     <span class="coming-soon-pill">Coming soon</span>
   </section>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/resume-status-polling.js' %}?v=1"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/resume-status-events.js' %}?v=1"></script>{% endblock %}

@@ -35,13 +35,14 @@ services:
   web:
     build: .
     dns: *external-dns
-    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    command: sh -c "python manage.py migrate && uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload"
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-only-change-before-deploying}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
       DJANGO_DATABASE_URL: ${DJANGO_DATABASE_URL:-postgresql://resume_app:local-only-password@postgres:5432/resume_app}
       TALENT_API_URL: http://api:8000
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     volumes:
@@ -50,6 +51,7 @@ services:
       - ./templates:/app/templates
       - ./static:/app/static
       - ./manage.py:/app/manage.py
+      - ./shared:/app/shared
       - profile_media:/app/media
       - private_resumes:/app/private_uploads
     healthcheck:
@@ -80,6 +82,7 @@ services:
       - ./src:/app/src
       - ./migrations:/app/migrations
       - ./alembic.ini:/app/alembic.ini
+      - ./shared:/app/shared
       - private_resumes:/app/private_uploads
     depends_on:
       web:
@@ -104,6 +107,7 @@ services:
       REDIS_URL: redis://redis:6379/0
     volumes:
       - ./src:/app/src
+      - ./shared:/app/shared
       - private_resumes:/app/private_uploads
     depends_on:
       redis:

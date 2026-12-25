@@ -11,12 +11,14 @@ from talent_api.persistence.models import ResumeEmbedding, ResumeProfileVersion,
 from talent_api.services.document_parser import extract_resume_pages, redact_pii, section_chunks, validate_docx
 from talent_api.services.jina_embeddings import JinaEmbeddingClient
 from talent_api.services.resume_profile_parser import parse_resume_profile
+from shared.resume_status_events import ResumeStatusEventBus
 
 
 class ResumeProcessingService:
     def __init__(self, session: AsyncSession, settings: Settings) -> None:
         self._session = session
         self._settings = settings
+        self._status_events = ResumeStatusEventBus(settings.redis_url)
 
     async def process(self, resume_id: uuid.UUID) -> None:
         resume = await self._session.get(ResumeRecord, resume_id)
@@ -25,6 +27,7 @@ class ResumeProcessingService:
         resume.status = "processing"
         resume.error_code = None
         await self._session.commit()
+        await self._status_events.publish(resume.owner_user_id, str(resume.id), resume.status)
 
         try:
             file_path = self._safe_path(resume.storage_key)
@@ -77,6 +80,7 @@ class ResumeProcessingService:
             resume.status = "ready"
             resume.error_code = None
             await self._session.commit()
+            await self._status_events.publish(resume.owner_user_id, str(resume.id), resume.status)
         except ProcessingError as exc:
             await self._mark_failed(resume, exc.code)
         except Exception:
@@ -115,6 +119,7 @@ class ResumeProcessingService:
             resume.status = "failed"
             resume.error_code = error_code
             await self._session.commit()
+            await self._status_events.publish(resume.owner_user_id, str(resume.id), resume.status)
 
 
 class ProcessingError(Exception):

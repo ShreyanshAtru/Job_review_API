@@ -2,17 +2,17 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Django: runserver",
+      "name": "Django: ASGI",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/manage.py",
-      "args": ["runserver", "127.0.0.1:8000", "--noreload"],
-      "django": true,
+      "module": "uvicorn",
+      "args": ["config.asgi:application", "--host", "127.0.0.1", "--port", "8000"],
       "justMyCode": false,
       "envFile": "${workspaceFolder}/.env",
       "env": {
         "DJANGO_SETTINGS_MODULE": "config.settings",
-        "TALENT_API_URL": "http://127.0.0.1:8001"
+        "TALENT_API_URL": "http://127.0.0.1:8001",
+        "REDIS_URL": "redis://127.0.0.1:6379/0"
       }
     },
     {

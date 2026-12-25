@@ -11,9 +11,9 @@ The system helps users explain their real experience clearly. It must not invent
 1. A person registers and has a private account.
 2. They upload a PDF or DOCX resume.
 3. The service parses the document into a structured profile and shows extracted facts with source page and evidence text.
-4. They paste a job description. URL import is a follow-up step and has a manual-paste fallback.
-5. They review the normalized job requirements and run a fit analysis against their own resume.
-6. They edit a job-specific version, then export JSON first and LaTeX/PDF after the template flow is stable.
+4. They open a dedicated job-tailoring workspace and provide a job description by pasting text or entering a URL. URL extraction is limited to the submitted page, and the extracted text is reviewable before analysis.
+5. They review an evidence-backed comparison of the job requirements and their resume.
+6. They accept, edit, or skip grounded suggestions, preview a separate job-specific resume, and download it in a supported document format.
 
 ## Architecture decisions
 
@@ -24,6 +24,7 @@ The system helps users explain their real experience clearly. It must not invent
 - Start with text extraction, structured schemas, and evidence validation. Add Qdrant only after the baseline matching tests show that vector retrieval helps; do not make a vector database a prerequisite for the first usable version.
 - The existing Candidate/assigned-reviewer model is recruiter-oriented. Replace it with user-owned resume records through an explicit data migration. Do not silently expose or reassign existing candidate records.
 - Keep raw resume/PII access separate from redacted text used for model prompts, embeddings, and traces. Require users to review any generated edits before saving them as a tailored version.
+- Make job tailoring a dedicated, polished AI workspace, separate from the existing profile and resume-library dashboard. See [Job Tailoring Workspace Product Plan](job-tailoring-workspace-plan.md) for the feature breakdown and acceptance criteria.
 
 ## Target data model
 
@@ -31,9 +32,9 @@ The system helps users explain their real experience clearly. It must not invent
 - `Resume`: owner, original file location, SHA-256, file type, upload time, and processing status.
 - `ResumeProfileVersion`: validated structured JSON, parser/model version, and creation time.
 - `EvidenceSpan`: profile field, page number, and source quote used to support an extracted fact.
-- `JobTarget`: owner, pasted text or source URL, extracted text, normalized requirements, and review status.
+- `JobTarget`: owner, pasted text or source URL, fetched text snapshot, normalized requirements, and review status.
 - `FitAnalysis`: resume version, job target, matched requirements, gaps, evidence, and analysis version.
-- `TailoredResumeVersion`: job-specific JSON/LaTeX draft, parent profile version, edits, and export metadata.
+- `TailoredResumeVersion`: job-specific structured draft, parent profile version, approved edits, and export metadata.
 
 Use a per-user ownership foreign key on every user-owned table. Add an organization/workspace layer only when shared team accounts become a product requirement.
 

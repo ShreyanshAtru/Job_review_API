@@ -2,7 +2,9 @@ from http.client import HTTPResponse
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, JsonResponse
+from django.conf import settings
+from asgiref.sync import async_to_sync
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -11,6 +13,7 @@ from .errors import CandidateNotFound
 from .models import Candidate, JobSeekerProfile
 from .serializers import CandidateSerializer, StatusSerializer
 from .talent_api_client import TalentApiClient, TalentApiError
+from shared.resume_status_events import ResumeStatusEventBus
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -29,7 +32,7 @@ def dashboard(request):
         resume_form = ResumeUploadForm(request.POST, request.FILES)
         if resume_form.is_valid():
             try:
-                TalentApiClient().upload_resume(request.user, request.FILES["file"])
+                async_to_sync(TalentApiClient().upload_resume)(request.user, request.FILES["file"])
             except TalentApiError as exc:
                 messages.error(request, str(exc))
             else:
@@ -38,7 +41,7 @@ def dashboard(request):
     elif request.method == "POST" and request.POST.get("action") == "retry_resume":
         resume_id = request.POST.get("resume_id", "")
         try:
-            TalentApiClient().retry_resume(request.user, resume_id)
+            async_to_sync(TalentApiClient().retry_resume)(request.user, resume_id)
         except TalentApiError as exc:
             messages.error(request, str(exc))
         else:
@@ -60,7 +63,7 @@ def dashboard(request):
 
     resume_error = None
     try:
-        resumes = TalentApiClient().list_resumes(request.user)
+        resumes = async_to_sync(TalentApiClient().list_resumes)(request.user)
     except TalentApiError as exc:
         resumes = []
         resume_error = str(exc)
@@ -81,9 +84,9 @@ def dashboard(request):
 
 @login_required
 @require_GET
-def download_resume(request, resume_id):
+async def download_resume(request, resume_id):
     try:
-        api_response = TalentApiClient().download_resume(request.user, resume_id)
+        api_response = await TalentApiClient().download_resume(request.user, resume_id)
     except TalentApiError as exc:
         if exc.status_code == 404:
             raise Http404("Resume not found.") from exc
@@ -101,9 +104,9 @@ def download_resume(request, resume_id):
 
 @login_required
 @require_GET
-def resume_statuses(request):
+async def resume_statuses(request):
     try:
-        resumes = TalentApiClient().list_resumes(request.user)
+        resumes = await TalentApiClient().list_resumes(request.user)
     except TalentApiError:
         return JsonResponse({"error": "Resume status is temporarily unavailable."}, status=503)
     return JsonResponse(
@@ -114,6 +117,23 @@ def resume_statuses(request):
             ]
         }
     )
+
+
+async def resume_status_events(request):
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
+
+    user = await request.auser()
+    if not user.is_authenticated:
+        return HttpResponse(status=401)
+
+    response = StreamingHttpResponse(
+        ResumeStatusEventBus(settings.REDIS_URL).stream(user.pk),
+        content_type="text/event-stream",
+    )
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+    return response
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
