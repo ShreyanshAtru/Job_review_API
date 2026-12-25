@@ -1,6 +1,6 @@
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -191,7 +191,9 @@ class JobSeekerDashboardTests(TestCase):
         )
         with patch("job_api.views.TalentApiClient") as api_client_class:
             api_client = api_client_class.return_value
-            api_client.download_resume.return_value = api_response
+            api_client.upload_resume = AsyncMock(return_value={})
+            api_client.list_resumes = AsyncMock(return_value=[])
+            api_client.download_resume = AsyncMock(return_value=api_response)
             response = self.client.post(
                 reverse("dashboard"),
                 {"action": "upload_resume", "file": upload},
