@@ -11,6 +11,7 @@ from talent_api.db import get_session
 from talent_api.main import app
 from talent_api.persistence.base import Base
 from talent_api.persistence.models import LegacyDjangoResume, ResumeRecord
+from talent_api.tasks.resume_processing import process_resume
 
 
 def _access_token(user_id: int = 42) -> str:
@@ -127,7 +128,9 @@ async def test_resume_list_is_scoped_to_the_token_owner() -> None:
         await engine.dispose()
 
 
-async def test_uploaded_and_legacy_resumes_are_listed_and_downloaded_by_owner(tmp_path) -> None:
+async def test_uploaded_and_legacy_resumes_are_listed_and_downloaded_by_owner(
+    tmp_path, monkeypatch
+) -> None:
     Table(
         "auth_user",
         Base.metadata,
@@ -160,6 +163,7 @@ async def test_uploaded_and_legacy_resumes_are_listed_and_downloaded_by_owner(tm
             yield session
 
     test_settings = get_settings().model_copy(update={"resume_storage_dir": tmp_path})
+    monkeypatch.setattr(process_resume, "delay", lambda _resume_id: None)
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_settings] = lambda: test_settings
     try:

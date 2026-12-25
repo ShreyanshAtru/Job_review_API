@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from talent_api.core.config import Settings, get_settings
 from talent_api.db import get_session
-from talent_api.persistence.models import LegacyDjangoResume, ResumeRecord
+from talent_api.persistence.models import LegacyDjangoResume, ResumeProfileVersion, ResumeRecord
 from talent_api.schemas.api import ResumeSummary
 
 
@@ -112,7 +112,7 @@ class ResumeService:
                 else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             ),
             size_bytes=len(content),
-            status="uploaded",
+            status="queued",
         )
         self._session.add(record)
         try:
@@ -137,6 +137,48 @@ class ResumeService:
             file_path.unlink(missing_ok=True)
             raise
         return record
+
+    async def mark_processing_queue_failed(self, resume_id: uuid.UUID) -> None:
+        result = await self._session.execute(select(ResumeRecord).where(ResumeRecord.id == resume_id))
+        record = result.scalar_one_or_none()
+        if record:
+            record.status = "failed"
+            record.error_code = "queue_unavailable"
+            await self._session.commit()
+
+    async def retry_for_owner(self, owner_user_id: int, resume_id: uuid.UUID) -> ResumeRecord | None:
+        result = await self._session.execute(
+            select(ResumeRecord)
+            .where(
+                ResumeRecord.id == resume_id,
+                ResumeRecord.owner_user_id == owner_user_id,
+            )
+            .with_for_update()
+        )
+        record = result.scalar_one_or_none()
+        if record is None:
+            return None
+        if record.status != "failed":
+            raise ValueError("Only resumes with a parsing error can be retried.")
+
+        record.status = "queued"
+        record.error_code = None
+        await self._session.commit()
+        await self._session.refresh(record)
+        return record
+
+    async def profile_for_owner(self, owner_user_id: int, resume_id: uuid.UUID) -> ResumeProfileVersion | None:
+        result = await self._session.execute(
+            select(ResumeProfileVersion)
+            .join(ResumeRecord, ResumeRecord.id == ResumeProfileVersion.resume_id)
+            .where(
+                ResumeRecord.owner_user_id == owner_user_id,
+                ResumeProfileVersion.resume_id == resume_id,
+            )
+            .order_by(ResumeProfileVersion.version.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
 
     async def file_for_owner(self, owner_user_id: int, resume_id: str):
         if resume_id.startswith("legacy-"):

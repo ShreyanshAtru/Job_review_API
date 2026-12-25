@@ -1,6 +1,6 @@
 from io import BytesIO
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -168,7 +168,7 @@ class JobSeekerDashboardTests(TestCase):
         self.assertContains(response, "YOUR PERSONAL WORKSPACE")
         self.assertContains(response, "Resume library")
         self.assertContains(response, "Resume service unavailable")
-        self.assertContains(response, 'href="/static/css/dashboard.css?v=1"')
+        self.assertContains(response, 'href="/static/css/dashboard.css?v=2"')
         self.assertNotContains(response, "All candidates")
 
     def test_profile_route_opens_the_signed_in_users_workspace(self):
@@ -191,7 +191,9 @@ class JobSeekerDashboardTests(TestCase):
         )
         with patch("job_api.views.TalentApiClient") as api_client_class:
             api_client = api_client_class.return_value
-            api_client.download_resume.return_value = api_response
+            api_client.upload_resume = AsyncMock(return_value={})
+            api_client.list_resumes = AsyncMock(return_value=[])
+            api_client.download_resume = AsyncMock(return_value=api_response)
             response = self.client.post(
                 reverse("dashboard"),
                 {"action": "upload_resume", "file": upload},

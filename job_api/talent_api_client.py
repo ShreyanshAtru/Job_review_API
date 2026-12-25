@@ -22,15 +22,15 @@ class TalentApiClient:
         token = AccessToken.for_user(user)
         return {"Authorization": f"Bearer {token}"}
 
-    def list_resumes(self, user) -> list[dict]:
-        response = self._request("GET", "/api/v1/resumes", headers=self._headers(user))
+    async def list_resumes(self, user) -> list[dict]:
+        response = await self._request("GET", "/api/v1/resumes", headers=self._headers(user))
         resumes = response.json()
         for resume in resumes:
             if isinstance(resume.get("created_at"), str):
                 resume["created_at"] = parse_datetime(resume["created_at"])
         return resumes
 
-    def upload_resume(self, user, uploaded_file) -> dict:
+    async def upload_resume(self, user, uploaded_file) -> dict:
         uploaded_file.seek(0)
         files = {
             "file": (
@@ -39,22 +39,30 @@ class TalentApiClient:
                 uploaded_file.content_type or "application/octet-stream",
             )
         }
-        response = self._request(
+        response = await self._request(
             "POST", "/api/v1/resumes", headers=self._headers(user), files=files
         )
         return response.json()
 
-    def download_resume(self, user, resume_id: str) -> httpx.Response:
-        return self._request(
+    async def retry_resume(self, user, resume_id: str) -> dict:
+        response = await self._request(
+            "POST",
+            f"/api/v1/resumes/{resume_id}/retry",
+            headers=self._headers(user),
+        )
+        return response.json()
+
+    async def download_resume(self, user, resume_id: str) -> httpx.Response:
+        return await self._request(
             "GET",
             f"/api/v1/resumes/{resume_id}/download",
             headers=self._headers(user),
         )
 
-    def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+    async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         try:
-            with httpx.Client(base_url=self.base_url, timeout=self.timeout) as client:
-                response = client.request(method, path, **kwargs)
+            async with httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout) as client:
+                response = await client.request(method, path, **kwargs)
         except httpx.HTTPError as exc:
             raise TalentApiError("The resume service is unavailable.") from exc
         if response.is_error:

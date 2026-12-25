@@ -7,7 +7,7 @@ celery_app = Celery(
     "talent_api",
     broker=settings.redis_url,
     backend=settings.redis_url,
-    include=["talent_api.tasks.health"],
+    include=["talent_api.tasks.health", "talent_api.tasks.resume_processing"],
 )
 celery_app.conf.update(
     task_serializer="json",

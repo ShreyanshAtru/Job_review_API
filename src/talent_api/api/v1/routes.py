@@ -1,12 +1,24 @@
 from typing import Annotated
+import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import FileResponse
 
 from talent_api.core.auth import current_user_id
 from talent_api.core.config import Settings, get_settings
+from talent_api.db import get_session
 from talent_api.schemas.api import ResumeSummary
+from talent_api.schemas.retrieval import (
+    MatchRequest,
+    MatchResponse,
+    ResumeProfileResponse,
+    RetrievalRequest,
+    SearchResponse,
+)
 from talent_api.services.resume_service import ResumeService
+from talent_api.services.resume_retrieval_service import ResumeRetrievalService
+from talent_api.tasks.resume_processing import process_resume
 
 router = APIRouter()
 
@@ -46,7 +58,81 @@ async def upload_resume(
         record = await resume_service.create_for_owner(user_id, file.filename or "resume", content)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        process_resume.delay(str(record.id))
+    except Exception as exc:
+        await resume_service.mark_processing_queue_failed(uuid.UUID(str(record.id)))
+        raise HTTPException(status_code=503, detail="Resume processing is temporarily unavailable.") from exc
     return ResumeSummary.model_validate(record)
+
+
+@router.post("/resumes/{resume_id}/retry", response_model=ResumeSummary, tags=["resumes"])
+async def retry_resume(
+    resume_id: uuid.UUID,
+    user_id: Annotated[int, Depends(current_user_id)],
+    resume_service: Annotated[ResumeService, Depends(ResumeService)],
+) -> ResumeSummary:
+    try:
+        record = await resume_service.retry_for_owner(user_id, resume_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if record is None:
+        raise HTTPException(status_code=404, detail="Resume not found.")
+    try:
+        process_resume.delay(str(record.id))
+    except Exception as exc:
+        await resume_service.mark_processing_queue_failed(record.id)
+        raise HTTPException(status_code=503, detail="Resume processing is temporarily unavailable.") from exc
+    return ResumeSummary.model_validate(record)
+
+
+@router.get("/resumes/{resume_id}/profile", response_model=ResumeProfileResponse, tags=["resumes"])
+async def get_resume_profile(
+    resume_id: uuid.UUID,
+    user_id: Annotated[int, Depends(current_user_id)],
+    resume_service: Annotated[ResumeService, Depends(ResumeService)],
+) -> ResumeProfileResponse:
+    version = await resume_service.profile_for_owner(user_id, resume_id)
+    if version is None:
+        raise HTTPException(status_code=404, detail="Parsed resume profile not found.")
+    return ResumeProfileResponse(
+        resume_id=version.resume_id,
+        version=version.version,
+        schema_version=version.schema_version,
+        parser_version=version.parser_version,
+        profile=version.profile_json,
+    )
+
+
+@router.post("/search", response_model=SearchResponse, tags=["search"])
+async def search_my_resumes(
+    request: RetrievalRequest,
+    user_id: Annotated[int, Depends(current_user_id)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SearchResponse:
+    try:
+        return await ResumeRetrievalService(session, settings).search(user_id, request)
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Resume search is temporarily unavailable.") from exc
+
+
+@router.post("/match", response_model=MatchResponse, tags=["search"])
+async def match_job_description(
+    request: MatchRequest,
+    user_id: Annotated[int, Depends(current_user_id)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> MatchResponse:
+    try:
+        return await ResumeRetrievalService(session, settings).match(
+            user_id,
+            request.job_description,
+            request.resume_id,
+            request.top_k,
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Resume matching is temporarily unavailable.") from exc
 
 
 @router.get("/resumes/{resume_id}/download", tags=["resumes"])

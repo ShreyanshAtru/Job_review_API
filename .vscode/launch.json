@@ -2,15 +2,17 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Django: runserver",
+      "name": "Django: ASGI",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/manage.py",
-      "args": ["runserver", "127.0.0.1:8000", "--noreload"],
-      "django": true,
+      "module": "uvicorn",
+      "args": ["config.asgi:application", "--host", "127.0.0.1", "--port", "8000"],
       "justMyCode": false,
+      "envFile": "${workspaceFolder}/.env",
       "env": {
-        "DJANGO_SETTINGS_MODULE": "config.settings"
+        "DJANGO_SETTINGS_MODULE": "config.settings",
+        "TALENT_API_URL": "http://127.0.0.1:8001",
+        "REDIS_URL": "redis://127.0.0.1:6379/0"
       }
     },
     {
@@ -18,12 +20,24 @@
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
-      "args": ["talent_api.main:app", "--host", "127.0.0.1", "--port", "8001", "--reload"],
+      "args": ["talent_api.main:app", "--host", "127.0.0.1", "--port", "8001"],
+      "envFile": "${workspaceFolder}/.env",
       "env": {
         "PYTHONPATH": "${workspaceFolder}/src",
-        "DJANGO_SECRET_KEY": "local-development-only-change-before-deploying",
-        "DATABASE_URL": "postgresql+asyncpg://resume_app:resume_app@localhost:5433/resume_app",
-        "REDIS_URL": "redis://localhost:6379/0"
+        "REDIS_URL": "redis://127.0.0.1:6379/0"
+      },
+      "justMyCode": false
+    },
+    {
+      "name": "Celery: resume worker",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "celery",
+      "args": ["-A", "talent_api.tasks.celery_app:celery_app", "worker", "--loglevel=INFO", "--pool=solo"],
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src",
+        "REDIS_URL": "redis://127.0.0.1:6379/0"
       },
       "justMyCode": false
     }

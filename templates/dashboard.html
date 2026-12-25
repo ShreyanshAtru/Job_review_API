@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=1">{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=2">{% endblock %}
 {% block title %}My resume workspace · TalentDesk{% endblock %}
 {% block content %}
   <section class="welcome-row jobseeker-welcome">
@@ -50,25 +50,43 @@
         <div><p class="eyebrow">YOUR RESUME</p><h2>Resume library</h2></div>
         <span class="workspace-icon" aria-hidden="true">▤</span>
       </div>
-      <p class="card-description">Upload a PDF or DOCX resume. Your files are private to your account.</p>
+      <p class="card-description">Upload a PDF or DOCX resume. Upload another any time; each file is saved separately in your private account.</p>
       <form method="post" enctype="multipart/form-data" class="upload-form resume-upload-form">
         {% csrf_token %}
         <input type="hidden" name="action" value="upload_resume">
         <label for="id_file">Choose a resume</label>
         {{ resume_form.file }}
         {% if resume_form.file.errors %}<p class="field-error">{{ resume_form.file.errors }}</p>{% endif %}
-        <p class="field-help">PDF or DOCX, up to 10 MB. Resume analysis is not available yet.</p>
+        <p class="field-help">PDF or DOCX, up to 10 MB. PDFs use text extraction with OCR fallback; DOCX files use document text and tables. We redact contact details, split the resume by section, then create Jina embeddings for search.</p>
         <button class="button button-primary" type="submit">Upload resume <span>↑</span></button>
       </form>
-      <div class="resume-list">
+      <div class="resume-list" data-resume-status-url="{% url 'resume-statuses' %}" data-resume-events-url="{% url 'resume-status-events' %}">
         <h3>Uploaded files <span>{{ resumes|length }}</span></h3>
+        <p class="resume-list-help">Upload another resume any time. Active parsing statuses update automatically.</p>
         {% if resume_error %}
           <div class="resume-empty"><strong>Resume service unavailable</strong><p>{{ resume_error }}</p></div>
         {% elif resumes %}
           {% for resume in resumes %}
             <div class="resume-item">
               <span class="resume-file-icon">{{ resume.display_name|slice:"-4:"|upper }}</span>
-              <span class="resume-item-copy"><strong>{{ resume.display_name }}</strong><small>Added {{ resume.created_at|date:"M j, Y" }}</small></span>
+              <span class="resume-item-copy">
+                <strong>{{ resume.display_name }}</strong>
+                <small>Added {{ resume.created_at|date:"M j, Y" }}</small>
+                <span class="resume-status resume-status-{{ resume.status }}" data-resume-status data-resume-id="{{ resume.id }}" data-status="{{ resume.status }}" role="status" aria-live="polite">
+                  {% if resume.status == "queued" %}Pending
+                  {% elif resume.status == "processing" %}In progress
+                  {% elif resume.status == "ready" %}Completed
+                  {% elif resume.status == "failed" %}Error
+                  {% elif resume.status == "uploaded" %}Uploaded · not parsed
+                  {% else %}{{ resume.status|title }}{% endif %}
+                </span>
+              </span>
+              {% if resume.status != "uploaded" %}
+                <form method="post" class="resume-retry-form" data-resume-retry data-resume-id="{{ resume.id }}" {% if resume.status != "failed" %}hidden{% endif %}>
+                  {% csrf_token %}<input type="hidden" name="action" value="retry_resume"><input type="hidden" name="resume_id" value="{{ resume.id }}">
+                  <button class="button button-secondary" type="submit">Retry</button>
+                </form>
+              {% endif %}
               <a class="resume-download" href="{% url 'resume-download' resume.id %}" aria-label="Download {{ resume.display_name }}">↓</a>
             </div>
           {% endfor %}
@@ -85,3 +103,4 @@
     <span class="coming-soon-pill">Coming soon</span>
   </section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/resume-status-events.js' %}?v=1"></script>{% endblock %}

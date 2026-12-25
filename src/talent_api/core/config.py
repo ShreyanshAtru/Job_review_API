@@ -1,7 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from sqlalchemy.engine import make_url
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +13,11 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: str = "development"
     database_url: str = "postgresql+asyncpg://resume_app:resume_app@localhost:5432/resume_app"
+    database_url_unpooled: str | None = Field(default=None, validation_alias="DATABASE_URL_UNPOOLED")
     redis_url: str = "redis://localhost:6379/0"
+    jina_api_key: str | None = None
+    jina_embedding_model: str = "jina-embeddings-v3"
+    jina_embedding_dimensions: int = 1024
     jwt_signing_key: str = Field(
         default="local-development-only-change-before-deploying",
         validation_alias="DJANGO_SECRET_KEY",
@@ -20,6 +25,26 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     max_upload_bytes: int = 10 * 1024 * 1024
     resume_storage_dir: Path = Path("private_uploads")
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_asyncpg_driver(cls, value: str) -> str:
+        if not value.startswith(("postgresql://", "postgresql+asyncpg://")):
+            return value
+        url = make_url(value)
+        query = dict(url.query)
+        sslmode = query.pop("sslmode", None)
+        query.pop("channel_binding", None)
+        if sslmode and "ssl" not in query:
+            query["ssl"] = sslmode
+        return url.set(drivername="postgresql+asyncpg", query=query).render_as_string(hide_password=False)
+
+    @field_validator("database_url_unpooled", mode="before")
+    @classmethod
+    def use_asyncpg_driver_for_migrations(cls, value: str | None) -> str | None:
+        if value and value.startswith(("postgresql://", "postgresql+asyncpg://")):
+            return cls.use_asyncpg_driver(value)
+        return value
 
     @model_validator(mode="after")
     def require_production_secret(self) -> "Settings":

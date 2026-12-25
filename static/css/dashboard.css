@@ -261,6 +261,48 @@
   font-size: .7rem;
 }
 
+.resume-status {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 7px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: .66rem;
+  font-weight: 700;
+}
+
+.resume-status-queued,
+.resume-status-processing {
+  background: #fff6df;
+  color: #8a6200;
+}
+
+.resume-status-ready {
+  background: #e8f7ef;
+  color: #187447;
+}
+
+.resume-status-failed {
+  background: #fff0ef;
+  color: #b52f2a;
+}
+
+.resume-list-help {
+  margin: -3px 0 12px;
+  color: #969eac;
+  font-size: .72rem;
+}
+
+.resume-retry-form {
+  flex: 0 0 auto;
+}
+
+.resume-retry-form .button {
+  min-height: 31px;
+  padding: 5px 10px;
+  font-size: .72rem;
+}
+
 .resume-download {
   display: grid;
   place-items: center;
