@@ -314,6 +314,40 @@
   text-decoration: none;
 }
 
+.resume-review-link {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+  border: 1px solid #e1e5ef;
+  border-radius: 8px;
+  color: #566279;
+  background: #fff;
+  text-decoration: none;
+  font-size: .65rem;
+  font-weight: 700;
+}
+
+.resume-review-link:hover {
+  border-color: #c8d0e0;
+  background: #f8f9fc;
+}
+
+.resume-tailor-link {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+  border: 1px solid #e1e3f6;
+  border-radius: 8px;
+  color: #5a63df;
+  background: #f8f8ff;
+  text-decoration: none;
+  font-size: .65rem;
+  font-weight: 700;
+}
+
+.resume-tailor-link:hover {
+  border-color: #c7caf4;
+  background: #f0f1ff;
+}
+
 .resume-empty {
   display: flex;
   align-items: center;
@@ -421,6 +455,10 @@
   }
 
   .coming-soon-pill {
+    margin-left: 58px;
+  }
+
+  .next-step-card > .button {
     margin-left: 58px;
   }
 }

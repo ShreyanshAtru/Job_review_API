@@ -75,6 +75,10 @@ services:
       JINA_API_KEY: ${JINA_API_KEY:-}
       JINA_EMBEDDING_MODEL: ${JINA_EMBEDDING_MODEL:-jina-embeddings-v3}
       JINA_EMBEDDING_DIMENSIONS: ${JINA_EMBEDDING_DIMENSIONS:-1024}
+      PUTER_AUTH_TOKEN: ${PUTER_AUTH_TOKEN:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${PUTER_AUTH_TOKEN:-}}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.bazaarlink.ai/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen/qwen3.7-flash:free}
       REDIS_URL: redis://redis:6379/0
     ports:
       - "8001:8000"
@@ -104,6 +108,10 @@ services:
       JINA_API_KEY: ${JINA_API_KEY:-}
       JINA_EMBEDDING_MODEL: ${JINA_EMBEDDING_MODEL:-jina-embeddings-v3}
       JINA_EMBEDDING_DIMENSIONS: ${JINA_EMBEDDING_DIMENSIONS:-1024}
+      PUTER_AUTH_TOKEN: ${PUTER_AUTH_TOKEN:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${PUTER_AUTH_TOKEN:-}}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.bazaarlink.ai/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen/qwen3.7-flash:free}
       REDIS_URL: redis://redis:6379/0
     volumes:
       - ./src:/app/src

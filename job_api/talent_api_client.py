@@ -1,7 +1,12 @@
+import logging
+import time
+
 import httpx
 from django.conf import settings
 from django.utils.dateparse import parse_datetime
 from rest_framework_simplejwt.tokens import AccessToken
+
+logger = logging.getLogger(__name__)
 
 
 class TalentApiError(Exception):
@@ -52,6 +57,24 @@ class TalentApiClient:
         )
         return response.json()
 
+    async def match_job_description(self, user, resume_id: str, job_description: str) -> dict:
+        response = await self._request(
+            "POST",
+            "/api/v1/match",
+            headers=self._headers(user),
+            json={"resume_id": resume_id, "job_description": job_description, "top_k": 8},
+            timeout=max(self.timeout, 60.0),
+        )
+        return response.json()
+
+    async def get_resume_profile(self, user, resume_id: str) -> dict:
+        response = await self._request(
+            "GET",
+            f"/api/v1/resumes/{resume_id}/profile",
+            headers=self._headers(user),
+        )
+        return response.json()
+
     async def download_resume(self, user, resume_id: str) -> httpx.Response:
         return await self._request(
             "GET",
@@ -59,16 +82,42 @@ class TalentApiClient:
             headers=self._headers(user),
         )
 
-    async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+    async def _request(self, method: str, path: str, timeout: float | None = None, **kwargs) -> httpx.Response:
+        started = time.perf_counter()
         try:
-            async with httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout) as client:
+            async with httpx.AsyncClient(
+                base_url=self.base_url,
+                timeout=timeout or self.timeout,
+            ) as client:
                 response = await client.request(method, path, **kwargs)
         except httpx.HTTPError as exc:
+            logger.warning(
+                "Talent API unreachable | method=%s path=%s duration_ms=%d error=%s",
+                method,
+                path,
+                int((time.perf_counter() - started) * 1000),
+                type(exc).__name__,
+            )
             raise TalentApiError("The resume service is unavailable.") from exc
+        duration_ms = int((time.perf_counter() - started) * 1000)
         if response.is_error:
             try:
                 detail = response.json().get("detail", "Resume request failed.")
             except (ValueError, AttributeError):
                 detail = "Resume request failed."
+            logger.warning(
+                "Talent API error | method=%s path=%s status=%d duration_ms=%d",
+                method,
+                path,
+                response.status_code,
+                duration_ms,
+            )
             raise TalentApiError(str(detail), response.status_code)
+        logger.info(
+            "Talent API ok | method=%s path=%s status=%d duration_ms=%d",
+            method,
+            path,
+            response.status_code,
+            duration_ms,
+        )
         return response

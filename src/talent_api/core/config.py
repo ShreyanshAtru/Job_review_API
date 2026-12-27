@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     jina_api_key: str | None = None
     jina_embedding_model: str = "jina-embeddings-v3"
     jina_embedding_dimensions: int = 1024
+    llm_api_key: str | None = Field(default=None, validation_alias="LLM_API_KEY")
+    puter_auth_token: str | None = Field(default=None, validation_alias="PUTER_AUTH_TOKEN")
+    llm_base_url: str = "https://api.bazaarlink.ai/v1"
+    llm_model: str = "qwen/qwen3.7-flash:free"
+    llm_timeout_seconds: float = 45.0
+    llm_extract_personal_details: bool = True
     jwt_signing_key: str = Field(
         default="local-development-only-change-before-deploying",
         validation_alias="DJANGO_SECRET_KEY",
@@ -48,6 +54,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def require_production_secret(self) -> "Settings":
+        # Treat blank strings from Compose defaults as unset and fall back to PUTER_AUTH_TOKEN.
+        cleaned_llm = (self.llm_api_key or "").strip()
+        cleaned_puter = (self.puter_auth_token or "").strip()
+        self.llm_api_key = cleaned_llm or cleaned_puter or None
         if self.environment == "production" and self.jwt_signing_key == "local-development-only-change-before-deploying":
             raise ValueError("DJANGO_SECRET_KEY must be set in production.")
         return self

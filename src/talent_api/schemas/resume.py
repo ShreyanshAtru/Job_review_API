@@ -36,13 +36,17 @@ class ContactInfo(StrictModel):
     """Direct identifiers; keep this object out of prompts, vectors, and traces."""
 
     full_name: str | None = None
+    headline: str | None = None
     email: str | None = None
     phone: str | None = None
     location: str | None = None
+    linkedin_url: str | None = None
+    github_url: str | None = None
 
 
 class Skill(StrictModel):
     raw_name: NonEmptyText
+    category: str | None = None
     confidence: float = Field(ge=0.0, le=1.0)
     evidence: list[EvidenceQuote] = Field(min_length=1)
 
@@ -116,7 +120,10 @@ class Education(StrictModel):
 
 class Project(StrictModel):
     name: NonEmptyText
+    subtitle: str | None = None
     summary: str | None = None
+    achievements: list[str] = Field(default_factory=list)
+    url: str | None = None
     skills: list[str] = Field(default_factory=list)
     evidence: list[EvidenceQuote] = Field(min_length=1)
 

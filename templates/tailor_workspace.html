@@ -1,0 +1,524 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}AI Resume Studio · TalentDesk{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/tailor.css' %}?v=6">{% endblock %}
+{% block content %}
+<div class="tailor-shell" data-tailor-shell>
+  <!-- LEFT PANE: Independently scrollable resume library -->
+  <aside class="pane pane-left" aria-label="My documents">
+    <div class="pane-header">
+      <div class="pane-header-row">
+        <h2>My Documents</h2>
+        <span class="doc-count-pill">Resumes {{ resumes|length }}</span>
+      </div>
+      <a class="pane-back-link" href="{% url 'dashboard' %}">← Dashboard</a>
+    </div>
+
+    <div class="pane-scroll">
+      {% if resume_error %}
+        <div class="mini-alert" role="alert"><strong>Service unavailable</strong><p>{{ resume_error }}</p></div>
+      {% endif %}
+
+      <div class="doc-card-list">
+        {% for resume in resumes %}
+          <article class="doc-card {% if selected_resume_id == resume.id|stringformat:'s' %}is-active{% endif %} {% if resume.status != 'ready' %}is-disabled{% endif %}" data-doc-card data-resume-id="{{ resume.id }}">
+            {% if resume.status == "ready" %}
+              <a class="doc-card-select" href="{% url 'tailor-workspace' %}?resume={{ resume.id }}" data-select-resume="{{ resume.id }}">
+                <div class="doc-status-badge is-ready"><span class="status-dot"></span>{% if selected_resume_id == resume.id|stringformat:'s' %}Selected{% else %}Ready{% endif %}</div>
+                <div class="doc-mini-paper" aria-hidden="true">
+                  <div class="mini-paper-head">
+                    <span class="mini-name"></span>
+                    <span class="mini-monogram">{{ resume.display_name|slice:":2"|upper }}</span>
+                  </div>
+                  <div class="mini-cols">
+                    <div><i></i><i></i><i class="short"></i><b></b><i></i><i class="short"></i></div>
+                    <div><i></i><i class="short"></i><b></b><i></i><i></i></div>
+                  </div>
+                </div>
+                <strong class="doc-card-name" title="{{ resume.display_name }}">{{ resume.display_name }}</strong>
+                <small class="doc-card-meta">Added {{ resume.created_at|date:"M j, Y" }}</small>
+              </a>
+            {% else %}
+              <div class="doc-card-select">
+                <div class="doc-status-badge is-pending"><span class="status-dot is-pulse"></span>{{ resume.status|title }}</div>
+                <div class="doc-mini-paper is-muted" aria-hidden="true">
+                  <div class="mini-shimmer"></div>
+                </div>
+                <strong class="doc-card-name" title="{{ resume.display_name }}">{{ resume.display_name }}</strong>
+                <small class="doc-card-meta">Finish parsing to compare</small>
+              </div>
+            {% endif %}
+            <div class="doc-card-actions">
+              {% if resume.status == "ready" %}
+                <a href="{% url 'resume-profile-review' resume.id %}" title="View parsed data & re-parse">Parsed</a>
+              {% endif %}
+              <a href="{% url 'resume-download' resume.id %}" title="Download original">↓</a>
+            </div>
+          </article>
+        {% empty %}
+          <div class="doc-empty">
+            <span class="float-spark">✦</span>
+            <p>No resumes yet. Upload your first PDF or DOCX.</p>
+          </div>
+        {% endfor %}
+      </div>
+
+      <a class="new-doc-card" href="{% url 'dashboard' %}#resume-upload">
+        <span class="new-doc-plus">+</span>
+        <strong>New resume</strong>
+        <small>Upload PDF or DOCX</small>
+      </a>
+    </div>
+  </aside>
+
+  <!-- CENTER PANE: Independently scrollable workbench -->
+  <section class="pane pane-center" aria-label="Job comparison workbench">
+    <div class="pane-loading-overlay" data-loading-overlay hidden aria-live="polite">
+      <div class="loading-orb"><span>✦</span><i></i><b></b></div>
+      <strong data-loading-title>Analyzing your resume…</strong>
+      <p data-loading-subtitle>Comparing requirements with your experience and checking evidence.</p>
+    </div>
+
+    {% if analysis_error %}
+      <div class="studio-alert center-alert" role="alert"><span>!</span><div><strong>We couldn’t finish the comparison</strong><p>{{ analysis_error }}</p></div></div>
+    {% endif %}
+
+    {% if match %}
+      <div class="center-sticky-bar">
+        <div class="role-badge-row">
+          <span class="role-avatar">{{ company_name|default:job_title|default:source_title|default:"JD"|slice:":1"|upper }}</span>
+          <div class="role-title-block">
+            <h2>{{ job_title|default:source_title|default:"Resume & Role Comparison" }}</h2>
+            <p>{% if company_name %}{{ company_name }} · {% endif %}vs <strong>{{ match.display_name }}</strong></p>
+          </div>
+          <a class="studio-edit-link" href="{% url 'tailor-workspace' %}?resume={{ selected_resume_id }}">New JD</a>
+        </div>
+        <div class="center-tabs" role="tablist" aria-label="Workspace views">
+          <button type="button" class="center-tab is-active" role="tab" aria-selected="true" data-tab-btn="review">Suggestions</button>
+          <button type="button" class="center-tab" role="tab" aria-selected="false" data-tab-btn="preview">Resume Preview</button>
+          <button type="button" class="center-tab" role="tab" aria-selected="false" data-tab-btn="jd">Job Description</button>
+        </div>
+      </div>
+
+      <div class="pane-scroll">
+        <!-- TAB 1: Stay / Update & AI Suggestions -->
+        <div class="tab-panel is-active" data-tab-panel="review" role="tabpanel">
+          {% if match.ai_review %}
+            <section class="studio-panel ai-summary-banner">
+              <div>
+                <p class="studio-kicker">AI SEMANTIC COMPARISON</p>
+                <p class="ai-summary-text">{{ match.ai_review.overall_summary }}</p>
+              </div>
+              {% if match.ai_review.model %}<span class="ai-tag"><span>✦</span> {{ match.ai_review.model }}</span>{% endif %}
+            </section>
+          {% elif match.ai_review_status == "unconfigured" %}
+            <div class="ai-status-note"><span>✦</span> AI semantic wording suggestions are off — set <code>PUTER_AUTH_TOKEN</code> to enable them. Showing rule-based comparison.</div>
+          {% elif match.ai_review_status == "failed" %}
+            <div class="ai-status-note"><span>!</span> AI review was temporarily unavailable for this run. Showing rule-based comparison.</div>
+          {% endif %}
+
+          {% if profile_eval and profile_eval.anomalies %}
+            <div class="update-card update-card-warning eval-anomalies-card">
+              <div class="update-card-head"><strong>Parsed resume issues affecting comparison</strong><a class="inline-action-link" href="{% url 'resume-profile-review' selected_resume_id %}">Review &amp; re-parse →</a></div>
+              <ul class="warning-list">
+                {% for note in profile_eval.anomalies %}<li>{{ note }}</li>{% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+
+          <div class="workbench-section-card">
+            <div class="panel-topline">
+              <div><p class="studio-kicker">NEEDS UPDATE</p><h3>Actionable edits for this role</h3></div>
+              <span class="edit-count">{{ review.needs_update_count }} to review</span>
+            </div>
+
+            {% if review.skills_reorder_needed %}
+              <div class="update-card">
+                <div class="update-card-head"><strong>Reorder skills list</strong><span class="status-pill pill-info">Auto-applied</span></div>
+                <p>Prioritizes matched skills inside each category in the tailored DOCX.</p>
+                <div class="diff-mini">
+                  <div><small>Current start</small><span>{{ review.current_top_skills|join:", " }}</span></div>
+                  <div><small>Tailored start</small><span class="diff-after">{{ review.suggested_top_skills|join:", " }}</span></div>
+                </div>
+              </div>
+            {% endif %}
+
+            {% if match.ai_review and match.ai_review.suggested_updates %}
+              <div class="ai-suggestion-list">
+                {% for suggestion in match.ai_review.suggested_updates %}
+                  <div class="update-card ai-suggestion-card">
+                    <div class="update-card-head">
+                      <strong>{{ suggestion.section|title }}</strong>
+                      <div class="suggestion-pills">
+                        <span class="status-pill {% if suggestion.priority == 'high' %}pill-warn{% else %}pill-info{% endif %}">{{ suggestion.priority|title }}</span>
+                        {% if suggestion.needs_user_confirmation %}<span class="status-pill pill-warn">Verify first</span>{% endif %}
+                      </div>
+                    </div>
+                    {% if suggestion.current_text %}
+                      <div class="diff-mini"><div><small>Current</small><span>{{ suggestion.current_text }}</span></div></div>
+                    {% endif %}
+                    {% if suggestion.section == "summary" %}
+                      <div class="diff-mini">
+                        <label class="studio-label" for="ai-custom-summary-{{ forloop.counter }}">Proposed (editable)</label>
+                        <textarea id="ai-custom-summary-{{ forloop.counter }}" class="suggestion-textarea" name="custom_summary" form="tailored-export" rows="4" maxlength="2400">{{ suggestion.proposed_text }}</textarea>
+                        <label class="apply-summary-toggle"><input type="checkbox" name="apply_summary" value="1" form="tailored-export"> Apply this edited summary to downloaded DOCX</label>
+                      </div>
+                    {% else %}
+                      <div class="diff-mini"><div><small>Suggested</small><span class="diff-after">{{ suggestion.proposed_text }}</span></div></div>
+                    {% endif %}
+                    <p>{{ suggestion.reason }}</p>
+                  </div>
+                {% endfor %}
+              </div>
+            {% elif review.summary_status == "missing" %}
+              <div class="update-card">
+                <div class="update-card-head"><strong>Summary section missing</strong><span class="status-pill pill-warn">Needs update</span></div>
+                <p>No summary was extracted. Consider adding a concise 2–3 line summary highlighting relevant real experience.</p>
+              </div>
+            {% elif review.summary_status == "needs_update" and review.summary_missing_skills %}
+              <div class="update-card">
+                <div class="update-card-head"><strong>Highlight matched skills in summary</strong><span class="status-pill pill-warn">Needs update</span></div>
+                <p>Already in your resume &amp; JD, not in summary yet: <strong>{{ review.summary_missing_skills|join:", " }}</strong>.</p>
+              </div>
+            {% endif %}
+
+            {% if match.ai_review and match.ai_review.missing_requirements %}
+              <div class="update-block">
+                <h4>Requirements not found in this resume</h4>
+                <div class="missing-req-list">
+                  {% for req in match.ai_review.missing_requirements %}
+                    <div class="missing-req-item">
+                      <div class="update-card-head">
+                        <strong>{{ req.requirement }}</strong>
+                        <span class="status-pill {% if req.importance == 'required' %}pill-warn{% else %}pill-neutral{% endif %}">{{ req.importance|title }}</span>
+                      </div>
+                      <p>{{ req.note }}</p>
+                    </div>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+
+            {% if review.missing_skills %}
+              <div class="update-block">
+                <h4>JD skills not found in your resume</h4>
+                <p class="tailor-intro">Check only skills that reflect your real experience to include them in the DOCX.</p>
+                <div class="review-skill-list">
+                  {% for skill in review.missing_skills %}
+                    <label class="review-skill"><input type="checkbox" name="confirmed_skills" value="{{ skill }}" form="tailored-export"><span class="review-check"></span><span><strong>{{ skill }}</strong><small>Add only if accurate</small></span><span class="review-label">Update</span></label>
+                  {% endfor %}
+                </div>
+              </div>
+            {% elif not review.has_profile_gaps and not review.skills_reorder_needed and review.summary_status == "good" %}
+              <div class="all-covered"><span>✦</span><strong>Everything looks well aligned.</strong><p>Your parsed skills and summary already cover the matched JD terms.</p></div>
+            {% endif %}
+          </div>
+
+          <div class="workbench-section-card stay-section-card">
+            <div class="panel-topline">
+              <div><p class="studio-kicker">GOOD TO STAY</p><h3>Already aligned with this role</h3></div>
+              <span class="status-pill pill-good">Keep as is</span>
+            </div>
+
+            {% if match.ai_review and match.ai_review.good_to_stay %}
+              <div class="ai-stay-list">
+                {% for item in match.ai_review.good_to_stay %}
+                  <div class="stay-item-card">
+                    <span class="stay-label">✓ {{ item.area }}</span>
+                    <p>{{ item.detail }}</p>
+                    {% if item.resume_evidence %}<small class="stay-quote">“{{ item.resume_evidence }}”</small>{% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="supported-skills supported-skills-top">
+              <h4>Matching skills</h4>
+              {% if review.matched_skills %}
+                <div class="skill-chip-list">{% for skill in review.matched_skills %}<span class="skill-chip"><i>✓</i>{{ skill }}</span>{% endfor %}</div>
+              {% else %}
+                <p>No shared skill terms were detected automatically.</p>
+              {% endif %}
+            </div>
+
+            {% if match.evidence %}
+              <div class="evidence-block">
+                <h4>Supporting resume passages</h4>
+                <div class="evidence-list">
+                  {% for hit in match.evidence %}
+                    <article class="evidence-card"><span class="evidence-section">{{ hit.section|default:"Resume" }}</span><p>“{{ hit.content|truncatechars:360 }}”</p></article>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- TAB 2: Classic serif live Resume Preview -->
+        <div class="tab-panel" data-tab-panel="preview" role="tabpanel" hidden>
+          {% if preview %}
+            <div class="docx-paper docx-classic preview-in-pane">
+              <header class="docx-classic-header">
+                <h3>{{ preview.full_name }}</h3>
+                {% if preview.headline %}<p class="docx-headline">{{ preview.headline }}</p>{% endif %}
+                {% if preview.contact_line %}<p class="docx-contact">{{ preview.contact_line }}</p>{% endif %}
+                {% if preview.links %}
+                  <p class="docx-links">
+                    {% for link in preview.links %}
+                      <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>{% if not forloop.last %} | {% endif %}
+                    {% endfor %}
+                  </p>
+                {% endif %}
+              </header>
+
+              {% if preview.summary %}<h4>Summary</h4><p>{{ preview.summary }}</p>{% endif %}
+
+              {% if preview.experience %}
+                <h4>Experience</h4>
+                {% for role in preview.experience %}
+                  <div class="docx-entry">
+                    <div class="docx-row">
+                      <span><strong>{{ role.title }}</strong>{% if role.employer %} — {{ role.employer }}{% endif %}</span>
+                      {% if role.location %}<em>{{ role.location }}</em>{% endif %}
+                    </div>
+                    {% if role.dates %}<div class="docx-dates-line"><em>{{ role.dates }}</em></div>{% endif %}
+                    {% if role.summary %}<p>{{ role.summary }}</p>{% endif %}
+                    {% if role.achievements %}<ul>{% for bullet in role.achievements %}<li>{{ bullet }}</li>{% endfor %}</ul>{% endif %}
+                  </div>
+                {% endfor %}
+              {% endif %}
+
+              {% if preview.projects %}
+                <h4>Projects</h4>
+                {% for item in preview.projects %}
+                  <div class="docx-entry">
+                    <div><strong>{{ item.name }}{% if item.subtitle %} — {{ item.subtitle }}{% endif %}</strong></div>
+                    {% if item.achievements %}
+                      <ul>
+                        {% for bullet in item.achievements %}<li>{{ bullet }}</li>{% endfor %}
+                        {% if item.url %}<li>github : <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.url }}</a></li>{% endif %}
+                      </ul>
+                    {% elif item.summary %}
+                      <ul><li>{{ item.summary }}</li>{% if item.url %}<li>github : <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.url }}</a></li>{% endif %}</ul>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              {% endif %}
+
+              {% if preview.education %}
+                <h4>Education</h4>
+                {% for item in preview.education %}
+                  <div class="docx-entry">
+                    <div class="docx-row">
+                      <span><strong>{% if item.degree %}{{ item.degree }}{% else %}{{ item.institution }}{% endif %}</strong>{% if item.degree and item.institution %} — {{ item.institution }}{% endif %}</span>
+                      {% if item.dates %}<em>{{ item.dates }}</em>{% endif %}
+                    </div>
+                  </div>
+                {% endfor %}
+              {% endif %}
+
+              {% if preview.skill_groups %}
+                <h4>Skills</h4>
+                <ul class="docx-skill-groups">
+                  {% for group in preview.skill_groups %}
+                    <li><strong>{{ group.category }}:</strong> {{ group.items|join:", " }}</li>
+                  {% endfor %}
+                </ul>
+              {% elif preview.skills %}
+                <h4>Skills</h4>
+                <ul><li>{{ preview.skills|join:", " }}</li></ul>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- TAB 3: Submitted Job Description snapshot -->
+        <div class="tab-panel" data-tab-panel="jd" role="tabpanel" hidden>
+          <article class="workbench-section-card jd-snapshot-card">
+            <div class="panel-topline">
+              <div><p class="studio-kicker">JOB DESCRIPTION SNAPSHOT</p><h3>{{ job_title|default:source_title|default:"Submitted posting" }}</h3></div>
+              {% if source_url %}<a class="studio-edit-link" href="{{ source_url }}" target="_blank" rel="noopener noreferrer">Open source ↗</a>{% endif %}
+            </div>
+            <pre class="jd-snapshot-text">{{ job_description }}</pre>
+          </article>
+        </div>
+      </div>
+
+    {% elif extracted_preview %}
+      <div class="center-sticky-bar">
+        <div class="role-badge-row">
+          <span class="role-avatar">↗</span>
+          <div class="role-title-block">
+            <h2>Review extracted job description</h2>
+            <p>{{ source_title|default:source_url|truncatechars:64 }}</p>
+          </div>
+          <a class="studio-edit-link" href="{% url 'tailor-workspace' %}?resume={{ selected_resume_id }}">Start over</a>
+        </div>
+      </div>
+      <div class="pane-scroll">
+        <form class="workbench-section-card" method="post" action="{% url 'tailor-workspace' %}" data-jd-form>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="analyze" data-jd-action>
+          <input type="hidden" name="input_mode" value="text">
+          <input type="hidden" name="resume_id" value="{{ selected_resume_id }}">
+          <input type="hidden" name="job_title" value="{{ job_title }}">
+          <input type="hidden" name="company_name" value="{{ company_name }}">
+          <input type="hidden" name="job_url" value="{{ job_url }}">
+          <input type="hidden" name="source_url" value="{{ source_url }}">
+          <input type="hidden" name="source_title" value="{{ source_title }}">
+          <label class="studio-label" for="reviewed-job-description">Extracted job text (edit anything before comparing)</label>
+          <textarea class="reviewed-job-text" id="reviewed-job-description" name="job_description" rows="16" maxlength="24000" required>{{ job_description }}</textarea>
+          <div class="review-actions">
+            <a class="studio-edit-link" href="{% url 'tailor-workspace' %}?resume={{ selected_resume_id }}">← Back</a>
+            <button class="studio-primary-button analyze-button" type="submit"><span class="button-spark">✦</span> Compare with my resume <span>↗</span></button>
+          </div>
+        </form>
+      </div>
+
+    {% else %}
+      <div class="center-sticky-bar">
+        <div class="role-badge-row">
+          <span class="role-avatar is-spark"><span class="float-spark">✦</span></span>
+          <div class="role-title-block">
+            <h2>Tailor your resume to a job</h2>
+            <p>Pick a resume on the left, drop a job description below, and get grounded edit suggestions.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane-scroll">
+        <form class="workbench-section-card studio-input-card" method="post" action="{% url 'tailor-workspace' %}" data-jd-form>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="analyze" data-jd-action>
+
+          <div class="compact-resume-select">
+            <label class="studio-label" for="resume-select">Selected resume</label>
+            <select class="studio-select" id="resume-select" name="resume_id" required>
+              <option value="">Select a completed resume</option>
+              {% for resume in ready_resumes %}<option value="{{ resume.id }}" {% if selected_resume_id == resume.id|stringformat:'s' %}selected{% endif %}>{{ resume.display_name }}</option>{% endfor %}
+            </select>
+          </div>
+
+          <div class="job-mode-tabs" role="radiogroup" aria-label="Job description source">
+            <label class="mode-tab {% if input_mode != 'url' %}is-selected{% endif %}"><input type="radio" name="input_mode" value="text" {% if input_mode != 'url' %}checked{% endif %}><span class="mode-tab-icon">≡</span><span><strong>Paste text</strong><small>Full job description</small></span></label>
+            <label class="mode-tab {% if input_mode == 'url' %}is-selected{% endif %}"><input type="radio" name="input_mode" value="url" {% if input_mode == 'url' %}checked{% endif %}><span class="mode-tab-icon">↗</span><span><strong>Use a URL</strong><small>Read this page only</small></span></label>
+          </div>
+
+          <div class="job-input-pane" data-mode="text" {% if input_mode == 'url' %}hidden{% endif %}>
+            <label class="studio-label" for="job-description">Job description</label>
+            <textarea id="job-description" name="job_description" rows="11" maxlength="24000" placeholder="Paste responsibilities, qualifications, and required skills…">{{ job_description }}</textarea>
+            <div class="textarea-hint"><span>More context produces sharper grounded suggestions.</span><span data-character-count>0 / 24,000</span></div>
+          </div>
+
+          <div class="job-input-pane" data-mode="url" {% if input_mode != 'url' %}hidden{% endif %}>
+            <label class="studio-label" for="job-url">Job posting URL</label>
+            <input class="studio-input" type="url" id="job-url" name="job_url" placeholder="https://company.com/careers/role" value="{{ job_url }}">
+            <p class="url-assurance"><span>↗</span>We read only the exact page you submit and let you review the text before comparing.</p>
+          </div>
+
+          <div class="job-title-row">
+            <div><label class="studio-label" for="job-title">Role name <span>optional</span></label><input class="studio-input" type="text" name="job_title" id="job-title" maxlength="160" placeholder="e.g. Python AI Engineer" value="{{ job_title }}"></div>
+            <div><label class="studio-label" for="company-name">Company <span>optional</span></label><input class="studio-input" type="text" name="company_name" id="company-name" maxlength="160" placeholder="Company name" value="{{ company_name }}"></div>
+          </div>
+
+          <button class="studio-primary-button analyze-button" type="submit" {% if not ready_resumes %}disabled{% endif %}><span class="button-spark">✦</span> Compare my resume <span>↗</span></button>
+          <p class="form-privacy"><span>◈</span>Your original uploaded resume is never modified.</p>
+        </form>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- RIGHT PANE: Independently scrollable score / gauge / actions sidebar -->
+  <aside class="pane pane-right" aria-label="Match readiness and export">
+    <div class="pane-scroll">
+      {% if match %}
+        <div class="rail-card score-card">
+          <div class="score-head">
+            <strong class="score-label {% if match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 75 %}is-ready{% elif match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 45 %}is-mid{% else %}is-low{% endif %}">
+              {% if match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 75 %}Strong fit{% elif match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 45 %}Needs work{% else %}Low match{% endif %}
+            </strong>
+            <span class="score-number">{% if match_eval.skill_coverage_pct is not None %}{{ match_eval.skill_coverage_pct|floatformat:0 }}<small> / 100</small>{% else %}—{% endif %}</span>
+          </div>
+
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill" style="--score: {{ match_eval.skill_coverage_pct|default:0 }}%"></div>
+          </div>
+          <div class="meter-labels"><span>Low</span><span>Needs work</span><span>Ready</span></div>
+
+          <form id="tailored-export" method="post" action="{% url 'tailor-workspace' %}" class="rail-export-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="export">
+            <input type="hidden" name="resume_id" value="{{ selected_resume_id }}">
+            <input type="hidden" name="review_token" value="{{ review_token }}">
+            <input type="hidden" name="job_title" value="{{ job_title|default:source_title }}">
+            {% for skill in match.matched_skills %}<input type="hidden" name="prioritized_skills" value="{{ skill }}">{% endfor %}
+            <button class="studio-cta-green" type="submit">Download Tailored DOCX ↓</button>
+          </form>
+          <button type="button" class="studio-outline-btn" data-jump-tab="preview">Preview Classic Layout</button>
+        </div>
+
+        <div class="rail-card gauge-card">
+          <div class="gauge-header">
+            <span class="gauge-icon">◎</span>
+            <strong>Evidence &amp; Quality Check</strong>
+          </div>
+
+          <div class="svg-gauge-wrap" data-gauge-value="{{ match_eval.ai_quote_grounding_pct|default:match_eval.skill_coverage_pct|default:0 }}">
+            <svg viewBox="0 0 180 100" class="svg-gauge" aria-hidden="true">
+              <path d="M 20 88 A 70 70 0 0 1 160 88" class="gauge-bg"></path>
+              <path d="M 20 88 A 70 70 0 0 1 70 25" class="gauge-seg gauge-seg-low"></path>
+              <path d="M 73 24 A 70 70 0 0 1 120 26" class="gauge-seg gauge-seg-mid"></path>
+              <path d="M 124 28 A 70 70 0 0 1 160 88" class="gauge-seg gauge-seg-ok"></path>
+              <g class="gauge-needle" data-gauge-needle>
+                <line x1="90" y1="88" x2="90" y2="32"></line>
+                <circle cx="90" cy="88" r="6"></circle>
+              </g>
+            </svg>
+            <div class="gauge-caption">
+              <strong class="eval-status-{{ profile_eval.health_status }}">{% if profile_eval.health_status == "good" %}Healthy{% elif profile_eval.health_status == "needs_reparse" %}Re-parse{% else %}Partial{% endif %}</strong>
+              <small>Parser &amp; grounding status</small>
+            </div>
+          </div>
+
+          <ul class="eval-checklist">
+            <li><span>✓</span> <strong>{{ review.matched_skills|length }}</strong> matched skills to keep</li>
+            <li><span>◎</span> <strong>{{ review.needs_update_count }}</strong> items to review</li>
+            <li><span>⌕</span> Relevance avg: <strong>{% if match_eval.avg_evidence_relevance is not None %}{{ match_eval.avg_evidence_relevance }}{% else %}—{% endif %}</strong></li>
+            <li><span>✦</span> AI quote grounding: <strong>{% if match_eval.ai_quote_grounding_pct is not None %}{{ match_eval.ai_quote_grounding_pct }}%{% else %}Off{% endif %}</strong></li>
+          </ul>
+          {% if match_eval.ai_unverified_quotes %}
+            <div class="mini-warn">⚠ {{ match_eval.ai_unverified_quotes|length }} AI quote(s) couldn't be verified in source text.</div>
+          {% endif %}
+          <a class="inline-action-link" href="{% url 'resume-profile-review' selected_resume_id %}">Open parsed data &amp; re-parse →</a>
+        </div>
+
+        <div class="rail-card truth-rail-card">
+          <span>◈</span>
+          <p><strong>Truthful by design.</strong> We never invent experience, dates, or fake scores. Every edit stays under your control.</p>
+        </div>
+      {% else %}
+        <div class="rail-card playful-intro-card">
+          <div class="orbit-stage" aria-hidden="true">
+            <span class="orbit-core">✦</span>
+            <i class="orbit-dot d1"></i>
+            <i class="orbit-dot d2"></i>
+            <i class="orbit-dot d3"></i>
+          </div>
+          <h3>Ready when you are</h3>
+          <p>Structured Pydantic extraction reads your resume's personal details, experience, projects, skills, and education.</p>
+          <ul class="intro-steps">
+            <li><b>1</b> Pick a parsed resume on the left</li>
+            <li><b>2</b> Paste a JD or import a URL</li>
+            <li><b>3</b> Review grounded edits &amp; download DOCX</li>
+          </ul>
+        </div>
+        <div class="rail-card truth-rail-card">
+          <span>◈</span>
+          <p><strong>No whole-page scrolling.</strong> Each column scrolls independently so your documents, edits, and score stay side by side.</p>
+        </div>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/tailor-workspace.js' %}?v=3" defer></script>{% endblock %}

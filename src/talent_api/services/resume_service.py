@@ -158,8 +158,8 @@ class ResumeService:
         record = result.scalar_one_or_none()
         if record is None:
             return None
-        if record.status != "failed":
-            raise ValueError("Only resumes with a parsing error can be retried.")
+        if record.status not in {"failed", "ready"}:
+            raise ValueError("Only completed or failed resumes can be re-parsed.")
 
         record.status = "queued"
         record.error_code = None

@@ -1,3 +1,4 @@
+import json
 from typing import Annotated
 import uuid
 
@@ -9,6 +10,7 @@ from talent_api.core.auth import current_user_id
 from talent_api.core.config import Settings, get_settings
 from talent_api.db import get_session
 from talent_api.schemas.api import ResumeSummary
+from talent_api.schemas.resume import ContactInfo
 from talent_api.schemas.retrieval import (
     MatchRequest,
     MatchResponse,
@@ -95,12 +97,19 @@ async def get_resume_profile(
     version = await resume_service.profile_for_owner(user_id, resume_id)
     if version is None:
         raise HTTPException(status_code=404, detail="Parsed resume profile not found.")
+    contact = None
+    if version.encrypted_contact:
+        try:
+            contact = ContactInfo.model_validate(json.loads(version.encrypted_contact))
+        except (ValueError, TypeError):
+            contact = None
     return ResumeProfileResponse(
         resume_id=version.resume_id,
         version=version.version,
         schema_version=version.schema_version,
         parser_version=version.parser_version,
         profile=version.profile_json,
+        contact=contact,
     )
 
 
