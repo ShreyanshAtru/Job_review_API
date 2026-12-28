@@ -33,8 +33,10 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info(
-        "API startup | env=%s jina_configured=%s llm_configured=%s llm_model=%s llm_base_url=%s",
+        "API startup | env=%s storage=%s bucket=%s jina_configured=%s llm_configured=%s llm_model=%s llm_base_url=%s",
         settings.environment,
+        "tigris_s3" if settings.s3_configured else "local",
+        settings.bucket_name or "-",
         bool(settings.jina_api_key),
         bool(settings.llm_api_key),
         settings.llm_model,

@@ -11,8 +11,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /app app \
-    && mkdir -p /app/media /app/private_uploads \
-    && chown -R app:app /app/media /app/private_uploads
+    && mkdir -p /app/media /app/private_uploads /app/staticfiles \
+    && chown -R app:app /app/media /app/private_uploads /app/staticfiles
 
 COPY requirements.txt ./requirements.txt
 RUN python -m pip install --no-cache-dir -r requirements.txt

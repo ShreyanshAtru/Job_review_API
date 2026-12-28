@@ -1,5 +1,6 @@
 """Background resume extraction, blind-hiring redaction, and vector persistence."""
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -21,6 +22,7 @@ from talent_api.services.document_parser import (
 )
 from talent_api.services.jina_embeddings import JinaEmbeddingClient
 from talent_api.services.llm_resume_parser import parse_resume_with_llm_or_fallback
+from talent_api.services.storage_service import build_storage
 from shared.resume_status_events import ResumeStatusEventBus
 
 logger = logging.getLogger(__name__)
@@ -30,6 +32,7 @@ class ResumeProcessingService:
     def __init__(self, session: AsyncSession, settings: Settings) -> None:
         self._session = session
         self._settings = settings
+        self._storage = build_storage(settings)
         self._status_events = ResumeStatusEventBus(settings.redis_url)
 
     async def process(self, resume_id: uuid.UUID) -> None:
@@ -45,10 +48,10 @@ class ResumeProcessingService:
         await self._status_events.publish(resume.owner_user_id, str(resume.id), resume.status)
 
         try:
-            file_path = self._safe_path(resume.storage_key)
-            if file_path is None or not file_path.is_file():
-                raise ProcessingError("resume_file_missing")
-            content = file_path.read_bytes()
+            try:
+                content = await asyncio.to_thread(self._storage.get_bytes, resume.storage_key)
+            except (FileNotFoundError, ValueError) as exc:
+                raise ProcessingError("resume_file_missing") from exc
             suffix = Path(resume.display_name).suffix.lower()
             if suffix == ".docx" and not validate_docx(content):
                 raise ProcessingError("invalid_docx")
