@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=2">{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=4">{% endblock %}
 {% block title %}My resume workspace · TalentDesk{% endblock %}
 {% block content %}
   <section class="welcome-row jobseeker-welcome">
@@ -87,6 +87,10 @@
                   <button class="button button-secondary" type="submit">Retry</button>
                 </form>
               {% endif %}
+              {% if resume.status == "ready" %}
+                <a class="resume-review-link" href="{% url 'resume-profile-review' resume.id %}">Parsed</a>
+                <a class="resume-tailor-link" href="{% url 'tailor-workspace' %}?resume={{ resume.id }}">Tailor</a>
+              {% endif %}
               <a class="resume-download" href="{% url 'resume-download' resume.id %}" aria-label="Download {{ resume.display_name }}">↓</a>
             </div>
           {% endfor %}
@@ -99,8 +103,8 @@
 
   <section class="next-step-card">
     <span class="next-step-icon" aria-hidden="true">✦</span>
-    <div><p class="eyebrow">NEXT STEP</p><h2>Get your resume ready for a job</h2><p>Job description comparison and evidence-based suggestions are coming soon.</p></div>
-    <span class="coming-soon-pill">Coming soon</span>
+    <div><p class="eyebrow">AI CAREER STUDIO</p><h2>Tailor your resume to a job</h2><p>Compare your experience with a role, review evidence-backed gaps, and prepare a focused resume copy.</p></div>
+    <a class="button button-primary" href="{% url 'tailor-workspace' %}">Open workspace <span>↗</span></a>
   </section>
 {% endblock %}
 {% block scripts %}<script src="{% static 'js/resume-status-events.js' %}?v=1"></script>{% endblock %}

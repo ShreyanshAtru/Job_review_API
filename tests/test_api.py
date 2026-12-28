@@ -11,6 +11,8 @@ from talent_api.db import get_session
 from talent_api.main import app
 from talent_api.persistence.base import Base
 from talent_api.persistence.models import LegacyDjangoResume, ResumeRecord
+from talent_api.schemas.retrieval import MatchResponse, SearchResponse
+from talent_api.services.resume_retrieval_service import ResumeRetrievalService
 from talent_api.tasks.resume_processing import process_resume
 
 
@@ -202,3 +204,58 @@ async def test_uploaded_and_legacy_resumes_are_listed_and_downloaded_by_owner(
         app.dependency_overrides.pop(get_session, None)
         app.dependency_overrides.pop(get_settings, None)
         await engine.dispose()
+
+
+async def test_match_and_search_accept_uuid_string_in_json(monkeypatch) -> None:
+    resume_id = uuid.uuid4()
+    captured: list[tuple[str, uuid.UUID | None]] = []
+
+    async def fake_match(self, owner_user_id, job_description, parsed_resume_id, top_k):
+        captured.append(("match", parsed_resume_id))
+        return MatchResponse(results=[])
+
+    async def fake_search(self, owner_user_id, request):
+        captured.append(("search", request.resume_id))
+        return SearchResponse(results=[])
+
+    async def override_session():
+        yield None
+
+    monkeypatch.setattr(ResumeRetrievalService, "match", fake_match)
+    monkeypatch.setattr(ResumeRetrievalService, "search", fake_search)
+    app.dependency_overrides[get_session] = override_session
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            match_response = await client.post(
+                "/api/v1/match",
+                headers={"Authorization": f"Bearer {_access_token(11)}"},
+                json={
+                    "resume_id": str(resume_id),
+                    "job_description": "Python backend engineer with PostgreSQL experience.",
+                    "top_k": 8,
+                },
+            )
+            search_response = await client.post(
+                "/api/v1/search",
+                headers={"Authorization": f"Bearer {_access_token(11)}"},
+                json={
+                    "resume_id": str(resume_id),
+                    "query": "Python backend engineer",
+                    "top_k": 8,
+                },
+            )
+            invalid_response = await client.post(
+                "/api/v1/match",
+                headers={"Authorization": f"Bearer {_access_token(11)}"},
+                json={
+                    "resume_id": "not-a-uuid",
+                    "job_description": "Python backend engineer with PostgreSQL experience.",
+                    "top_k": 8,
+                },
+            )
+        assert match_response.status_code == 200
+        assert search_response.status_code == 200
+        assert invalid_response.status_code == 422
+        assert captured == [("match", resume_id), ("search", resume_id)]
+    finally:
+        app.dependency_overrides.pop(get_session, None)

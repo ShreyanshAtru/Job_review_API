@@ -1,7 +1,3 @@
-x-external-dns: &external-dns
-  - 8.8.8.8
-  - 1.1.1.1
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -34,12 +30,13 @@ services:
 
   web:
     build: .
-    dns: *external-dns
     command: sh -c "python manage.py migrate && uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --reload"
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-compose-only-change-before-deploying}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-false}
       DJANGO_DATABASE_URL: ${DJANGO_DATABASE_URL:-postgresql://resume_app:local-only-password@postgres:5432/resume_app}
       TALENT_API_URL: http://api:8000
       REDIS_URL: redis://redis:6379/0
@@ -65,7 +62,6 @@ services:
 
   api:
     build: .
-    dns: *external-dns
     command: sh -c "alembic upgrade head && uvicorn talent_api.main:app --host 0.0.0.0 --port 8000 --reload"
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -75,6 +71,15 @@ services:
       JINA_API_KEY: ${JINA_API_KEY:-}
       JINA_EMBEDDING_MODEL: ${JINA_EMBEDDING_MODEL:-jina-embeddings-v3}
       JINA_EMBEDDING_DIMENSIONS: ${JINA_EMBEDDING_DIMENSIONS:-1024}
+      PUTER_AUTH_TOKEN: ${PUTER_AUTH_TOKEN:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${PUTER_AUTH_TOKEN:-}}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.bazaarlink.ai/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen/qwen3.7-flash:free}
+      AWS_ENDPOINT_URL_S3: ${AWS_ENDPOINT_URL_S3:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_REGION: ${AWS_REGION:-auto}
+      BUCKET_NAME: ${BUCKET_NAME:-}
       REDIS_URL: redis://redis:6379/0
     ports:
       - "8001:8000"
@@ -94,7 +99,6 @@ services:
 
   worker:
     build: .
-    dns: *external-dns
     command: celery -A talent_api.tasks.celery_app:celery_app worker --loglevel=INFO
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
@@ -104,6 +108,15 @@ services:
       JINA_API_KEY: ${JINA_API_KEY:-}
       JINA_EMBEDDING_MODEL: ${JINA_EMBEDDING_MODEL:-jina-embeddings-v3}
       JINA_EMBEDDING_DIMENSIONS: ${JINA_EMBEDDING_DIMENSIONS:-1024}
+      PUTER_AUTH_TOKEN: ${PUTER_AUTH_TOKEN:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${PUTER_AUTH_TOKEN:-}}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.bazaarlink.ai/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen/qwen3.7-flash:free}
+      AWS_ENDPOINT_URL_S3: ${AWS_ENDPOINT_URL_S3:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_REGION: ${AWS_REGION:-auto}
+      BUCKET_NAME: ${BUCKET_NAME:-}
       REDIS_URL: redis://redis:6379/0
     volumes:
       - ./src:/app/src

@@ -15,6 +15,8 @@ urlpatterns = [
     path('profile/', job_views.dashboard, name='profile'),
     path('resumes/status/', job_views.resume_statuses, name='resume-statuses'),
     path('resumes/events/', job_views.resume_status_events, name='resume-status-events'),
+    path('tailor/', job_views.tailor_workspace, name='tailor-workspace'),
+    path('resumes/<str:resume_id>/review/', job_views.resume_profile_review, name='resume-profile-review'),
     path('resumes/<str:resume_id>/download/', job_views.download_resume, name='resume-download'),
     path('accounts/register/', register, name='register'),
     path('accounts/', include('django.contrib.auth.urls')),

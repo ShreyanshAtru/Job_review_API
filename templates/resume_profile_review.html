@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Parsed resume profile · TalentDesk{% endblock %}
+{% block extra_styles %}<link rel="stylesheet" href="{% static 'css/tailor.css' %}?v=5">{% endblock %}
+{% block content %}
+  <a class="studio-back" href="{% url 'dashboard' %}">← Resume library</a>
+
+  <section class="analysis-heading profile-review-heading">
+    <div>
+      <p class="studio-kicker">EXTRACTED RESUME DATA</p>
+      <h2>{{ resume.display_name|default:"Parsed resume profile" }}</h2>
+      <p>Inspect exactly what our parser extracted from your uploaded file. Every field below is linked to its source page and quote.</p>
+    </div>
+    <div class="profile-review-actions">
+      {% if resume %}
+        <a class="studio-edit-link" href="{% url 'resume-download' resume.id %}">Download original ↓</a>
+        {% if resume.status == "ready" %}
+          <form method="post" class="reparse-form">
+            {% csrf_token %}<input type="hidden" name="action" value="reparse">
+            <button class="studio-secondary-button" type="submit">Re-parse resume</button>
+          </form>
+          <a class="studio-primary-button" href="{% url 'tailor-workspace' %}?resume={{ resume.id }}">Tailor for a job <span>↗</span></a>
+        {% endif %}
+      {% endif %}
+    </div>
+  </section>
+
+  {% if error %}
+    <div class="studio-alert" role="alert"><span>!</span><div><strong>Could not load parsed profile</strong><p>{{ error }}</p></div></div>
+  {% elif profile %}
+    <div class="parser-meta-bar">
+      <span><strong>Parser:</strong> {{ profile_meta.parser_version }}</span>
+      <span><strong>Schema:</strong> v{{ profile_meta.schema_version }}</span>
+      <span><strong>Version:</strong> #{{ profile_meta.version }}</span>
+      <span class="privacy-chip">Contact details redacted during parsing</span>
+    </div>
+
+    {% if profile_eval %}
+      <section class="eval-strip" aria-label="Extraction evaluation metrics">
+        <div class="eval-metric">
+          <small>Parser health</small>
+          <strong class="eval-status-{{ profile_eval.health_status }}">{% if profile_eval.health_status == "good" %}Healthy{% elif profile_eval.health_status == "needs_reparse" %}Needs re-parse{% else %}Incomplete{% endif %}</strong>
+        </div>
+        <div class="eval-metric">
+          <small>Sections covered</small>
+          <strong>{{ profile_eval.sections_present }} / {{ profile_eval.sections_total }}</strong>
+        </div>
+        <div class="eval-metric">
+          <small>Experience completeness</small>
+          <strong>{{ profile_eval.experience_completeness_pct }}%</strong>
+        </div>
+        <div class="eval-metric">
+          <small>Anomalies detected</small>
+          <strong>{{ profile_eval.anomalies|length }}</strong>
+        </div>
+      </section>
+      {% if profile_eval.anomalies %}
+        <div class="update-card update-card-warning eval-anomalies-card">
+          <div class="update-card-head"><strong>Extraction issues detected</strong><span class="status-pill pill-warn">Click Re-parse resume</span></div>
+          <ul class="warning-list">
+            {% for note in profile_eval.anomalies %}<li>{{ note }}</li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <section class="profile-review-grid">
+      {% if contact %}
+        <article class="studio-panel profile-section-card profile-section-wide">
+          <div class="panel-topline">
+            <div><p class="studio-kicker">PRIVATE HEADER CONTACT</p><h3>{{ contact.full_name|default:"Contact details" }}</h3></div>
+            <span class="status-pill pill-info">Used in DOCX only · never sent to LLM</span>
+          </div>
+          <p class="profile-body-text">
+            {% if contact.headline %}<strong>{{ contact.headline }}</strong><br>{% endif %}
+            {% if contact.location %}{{ contact.location }}{% endif %}
+            {% if contact.email %}{% if contact.location %} | {% endif %}{{ contact.email }}{% endif %}
+            {% if contact.phone %}{% if contact.location or contact.email %} | {% endif %}{{ contact.phone }}{% endif %}
+            {% if contact.linkedin_url or contact.github_url %}<br>{% endif %}
+            {% if contact.linkedin_url %}<a class="inline-action-link" href="{{ contact.linkedin_url }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}
+            {% if contact.linkedin_url and contact.github_url %} | {% endif %}
+            {% if contact.github_url %}<a class="inline-action-link" href="{{ contact.github_url }}" target="_blank" rel="noopener noreferrer">GitHub</a>{% endif %}
+          </p>
+        </article>
+      {% endif %}
+
+      <article class="studio-panel profile-section-card">
+        <div class="panel-topline">
+          <div><p class="studio-kicker">SUMMARY</p><h3>Professional summary</h3></div>
+          <span class="status-pill {% if profile.professional_summary %}pill-good{% else %}pill-warn{% endif %}">{% if profile.professional_summary %}Found{% else %}Missing{% endif %}</span>
+        </div>
+        {% if profile.professional_summary %}
+          <p class="profile-body-text">{{ profile.professional_summary }}</p>
+        {% else %}
+          <p class="profile-empty-note">No summary section was detected. Common headings like Summary, Profile, About, or Objective are supported.</p>
+        {% endif %}
+      </article>
+
+      <article class="studio-panel profile-section-card">
+        <div class="panel-topline">
+          <div><p class="studio-kicker">SKILLS</p><h3>Extracted skills ({{ profile.skills|length }})</h3></div>
+          <span class="status-pill {% if profile.skills %}pill-good{% else %}pill-warn{% endif %}">{% if profile.skills %}{{ profile.skills|length }} found{% else %}None found{% endif %}</span>
+        </div>
+        {% if profile.skills %}
+          <div class="skill-chip-list">
+            {% for skill in profile.skills %}
+              <span class="skill-chip" {% if skill.canonical_name %}title="{{ skill.canonical_name }}"{% else %}title="{{ skill.raw_name }}"{% endif %}>{{ skill.raw_name }}</span>
+            {% endfor %}
+          </div>
+          <details class="evidence-details">
+            <summary>Show source evidence</summary>
+            <ul>
+              {% for skill in profile.skills %}
+                {% for ev in skill.evidence %}
+                  <li><strong>{{ skill.raw_name }}</strong> <span class="page-badge">p. {{ ev.source_page }}</span> — “{{ ev.evidence_quote }}”</li>
+                {% endfor %}
+              {% endfor %}
+            </ul>
+          </details>
+        {% else %}
+          <p class="profile-empty-note">No skills were extracted under a recognized skills heading.</p>
+        {% endif %}
+      </article>
+
+      <article class="studio-panel profile-section-card profile-section-wide">
+        <div class="panel-topline">
+          <div><p class="studio-kicker">EXPERIENCE</p><h3>Work experience ({{ profile.experience|length }})</h3></div>
+          <span class="status-pill {% if profile.experience %}pill-good{% else %}pill-warn{% endif %}">{% if profile.experience %}{{ profile.experience|length }} roles{% else %}None found{% endif %}</span>
+        </div>
+        {% if profile.experience %}
+          <div class="parsed-item-list">
+            {% for role in profile.experience %}
+              <div class="parsed-item">
+                <div class="parsed-item-header">
+                  <strong>{{ role.title }}{% if role.employer %} — {{ role.employer }}{% endif %}</strong>
+                  <span class="parsed-dates">
+                    {% if role.start_date_text %}{{ role.start_date_text }}{% elif role.start_date %}{{ role.start_date }}{% endif %}
+                    {% if role.is_current %} – Present{% elif role.end_date_text %} – {{ role.end_date_text }}{% elif role.end_date %} – {{ role.end_date }}{% endif %}
+                    {% if role.location %} · {{ role.location }}{% endif %}
+                  </span>
+                </div>
+                {% if role.achievements %}
+                  <ul class="parsed-bullets">
+                    {% for bullet in role.achievements %}
+                      <li>{{ bullet }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+                {% if role.evidence %}
+                  <details class="evidence-details">
+                    <summary>Source evidence</summary>
+                    <ul>
+                      {% for ev in role.evidence %}
+                        <li><span class="page-badge">p. {{ ev.source_page }}</span> “{{ ev.evidence_quote }}”</li>
+                      {% endfor %}
+                    </ul>
+                  </details>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="profile-empty-note">No experience entries matched the current rules-based parser. Multi-column PDFs or non-standard date lines can cause this—your original file is unchanged.</p>
+        {% endif %}
+      </article>
+
+      <article class="studio-panel profile-section-card">
+        <div class="panel-topline">
+          <div><p class="studio-kicker">PROJECTS</p><h3>Projects ({{ profile.projects|length }})</h3></div>
+          <span class="status-pill {% if profile.projects %}pill-good{% else %}pill-neutral{% endif %}">{{ profile.projects|length }} found</span>
+        </div>
+        {% if profile.projects %}
+          <div class="parsed-item-list">
+            {% for project in profile.projects %}
+              <div class="parsed-item">
+                <strong>{{ project.name }}</strong>
+                {% if project.summary %}<p class="profile-body-text">{{ project.summary }}</p>{% endif %}
+                {% if project.evidence %}
+                  <details class="evidence-details">
+                    <summary>Source evidence</summary>
+                    <ul>
+                      {% for ev in project.evidence %}
+                        <li><span class="page-badge">p. {{ ev.source_page }}</span> “{{ ev.evidence_quote }}”</li>
+                      {% endfor %}
+                    </ul>
+                  </details>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="profile-empty-note">No project entries were extracted.</p>
+        {% endif %}
+      </article>
+
+      <article class="studio-panel profile-section-card">
+        <div class="panel-topline">
+          <div><p class="studio-kicker">EDUCATION</p><h3>Education ({{ profile.education|length }})</h3></div>
+          <span class="status-pill {% if profile.education %}pill-good{% else %}pill-warn{% endif %}">{% if profile.education %}{{ profile.education|length }} found{% else %}None found{% endif %}</span>
+        </div>
+        {% if profile.education %}
+          <div class="parsed-item-list">
+            {% for item in profile.education %}
+              <div class="parsed-item">
+                <strong>{% if item.degree %}{{ item.degree }}{% if item.field_of_study %} in {{ item.field_of_study }}{% endif %} — {% endif %}{{ item.institution }}</strong>
+                {% if item.start_date_text or item.end_date_text %}
+                  <span class="parsed-dates">{{ item.start_date_text|default:"" }}{% if item.end_date_text %} – {{ item.end_date_text }}{% endif %}</span>
+                {% endif %}
+                {% if item.evidence %}
+                  <details class="evidence-details">
+                    <summary>Source evidence</summary>
+                    <ul>
+                      {% for ev in item.evidence %}
+                        <li><span class="page-badge">p. {{ ev.source_page }}</span> “{{ ev.evidence_quote }}”</li>
+                      {% endfor %}
+                    </ul>
+                  </details>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="profile-empty-note">No education entries were extracted.</p>
+        {% endif %}
+      </article>
+    </section>
+  {% endif %}
+{% endblock %}

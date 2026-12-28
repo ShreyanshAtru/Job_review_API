@@ -1,3 +1,4 @@
+import asyncio
 from datetime import timezone
 from hashlib import sha256
 from io import BytesIO
@@ -16,6 +17,7 @@ from talent_api.core.config import Settings, get_settings
 from talent_api.db import get_session
 from talent_api.persistence.models import LegacyDjangoResume, ResumeProfileVersion, ResumeRecord
 from talent_api.schemas.api import ResumeSummary
+from talent_api.services.storage_service import build_storage
 
 
 class ResumeService:
@@ -28,6 +30,7 @@ class ResumeService:
     ) -> None:
         self._session = session
         self._storage_dir = settings.resume_storage_dir.resolve()
+        self._storage = build_storage(settings)
         self._max_upload_bytes = settings.max_upload_bytes
 
     async def list_for_owner(self, owner_user_id: int) -> list[ResumeSummary]:
@@ -94,11 +97,12 @@ class ResumeService:
         resume_id = uuid.uuid4()
         display_name = safe_name[:160]
         storage_key = f"resumes/{owner_user_id}/{resume_id}{suffix}"
-        file_path = self._safe_path(storage_key)
-        if file_path is None:
-            raise RuntimeError("Could not create a safe resume storage path.")
-        file_path.parent.mkdir(parents=True, exist_ok=True)
-        file_path.write_bytes(content)
+        content_type = (
+            "application/pdf"
+            if suffix == ".pdf"
+            else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        await asyncio.to_thread(self._storage.put_bytes, storage_key, content, content_type)
 
         record = ResumeRecord(
             id=resume_id,
@@ -106,11 +110,7 @@ class ResumeService:
             display_name=display_name,
             storage_key=storage_key,
             sha256=digest,
-            content_type=(
-                "application/pdf"
-                if suffix == ".pdf"
-                else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            ),
+            content_type=content_type,
             size_bytes=len(content),
             status="queued",
         )
@@ -121,7 +121,7 @@ class ResumeService:
             await self._session.commit()
         except IntegrityError:
             await self._session.rollback()
-            file_path.unlink(missing_ok=True)
+            await asyncio.to_thread(self._storage.delete, storage_key)
             duplicate_result = await self._session.execute(
                 select(ResumeRecord).where(
                     ResumeRecord.owner_user_id == owner_user_id,
@@ -134,7 +134,7 @@ class ResumeService:
             raise
         except Exception:
             await self._session.rollback()
-            file_path.unlink(missing_ok=True)
+            await asyncio.to_thread(self._storage.delete, storage_key)
             raise
         return record
 
@@ -158,8 +158,8 @@ class ResumeService:
         record = result.scalar_one_or_none()
         if record is None:
             return None
-        if record.status != "failed":
-            raise ValueError("Only resumes with a parsing error can be retried.")
+        if record.status not in {"failed", "ready"}:
+            raise ValueError("Only completed or failed resumes can be re-parsed.")
 
         record.status = "queued"
         record.error_code = None
@@ -179,6 +179,49 @@ class ResumeService:
             .limit(1)
         )
         return result.scalar_one_or_none()
+
+    async def read_for_owner(self, owner_user_id: int, resume_id: str) -> tuple[bytes, str, str] | None:
+        if resume_id.startswith("legacy-"):
+            try:
+                legacy_id = int(resume_id.removeprefix("legacy-"))
+            except ValueError:
+                return None
+            result = await self._session.execute(
+                select(LegacyDjangoResume).where(
+                    LegacyDjangoResume.id == legacy_id,
+                    LegacyDjangoResume.user_id == owner_user_id,
+                )
+            )
+            legacy = result.scalar_one_or_none()
+            if legacy is None:
+                return None
+            path = self._safe_path(legacy.file)
+            if path is None or not path.is_file():
+                return None
+            filename = legacy.original_filename
+            data = await asyncio.to_thread(path.read_bytes)
+            content_type = guess_type(filename)[0] or "application/octet-stream"
+            return data, filename, content_type
+
+        try:
+            parsed_id = uuid.UUID(resume_id)
+        except ValueError:
+            return None
+        result = await self._session.execute(
+            select(ResumeRecord).where(
+                ResumeRecord.id == parsed_id,
+                ResumeRecord.owner_user_id == owner_user_id,
+            )
+        )
+        resume = result.scalar_one_or_none()
+        if resume is None:
+            return None
+        try:
+            data = await asyncio.to_thread(self._storage.get_bytes, resume.storage_key)
+        except (FileNotFoundError, ValueError):
+            return None
+        content_type = resume.content_type or guess_type(resume.display_name)[0] or "application/octet-stream"
+        return data, resume.display_name, content_type
 
     async def file_for_owner(self, owner_user_id: int, resume_id: str):
         if resume_id.startswith("legacy-"):

@@ -46,7 +46,11 @@ def normalize_year_month(value: Any) -> str | None:
 
 
 def canonical_skill(raw_name: str) -> str:
-    """Map known skill spellings to a canonical label; keep unknown labels readable."""
+    """Map known skill spellings to a canonical label; strip prefixes and parentheticals."""
     normalized = re.sub(r"\s+", " ", raw_name.strip())
-    key = re.sub(r"[^a-z0-9+#.]", "", normalized.casefold())
+    if ":" in normalized and len(normalized.split(":", 1)[0]) <= 32:
+        normalized = normalized.split(":", 1)[1].strip()
+    without_parens = re.sub(r"\([^)]*\)", "", normalized).strip()
+    base = without_parens or normalized
+    key = re.sub(r"[^a-z0-9+#.]", "", base.casefold())
     return SKILL_ALIASES.get(key, normalized)

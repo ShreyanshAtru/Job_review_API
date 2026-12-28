@@ -1,0 +1,156 @@
+# Render Blueprint for TalentDesk (GitHub auto-deploy + Neon Postgres + Tigris S3)
+#
+# First deploy notes:
+# 1. All secret values are marked `sync: false` — enter them in Render's Blueprint prompt.
+# 2. Neon Postgres is shared across web, api, and worker (single DB, pgvector enabled).
+# 3. `web` runs Django migrations first (creating `auth_user`), which `api` references via FK.
+#    If `api` starts before `web` finishes migrating on the very first deploy, trigger one
+#    manual redeploy of `talentdesk-api` once `talentdesk-web` is live.
+# 4. Region is set to `virginia` to stay close to Neon `us-east-1`.
+
+services:
+  # Private Redis (Celery broker + SSE resume status events)
+  - type: keyvalue
+    name: talentdesk-redis
+    region: virginia
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  # Public Django web app (auth, dashboard, /tailor/ studio, DOCX export)
+  - type: web
+    name: talentdesk-web
+    runtime: docker
+    region: virginia
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "python manage.py collectstatic --noinput && python manage.py migrate && uvicorn config.asgi:application --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /accounts/login/
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECURE_SSL_REDIRECT
+        # Render terminates TLS and redirects HTTP->HTTPS at the edge; keeping this
+        # false avoids 301 loops on Render's internal health check while cookies stay Secure.
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        # RENDER_EXTERNAL_HOSTNAME is auto-appended in config/settings.py.
+        value: localhost
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        # https://$RENDER_EXTERNAL_HOSTNAME is auto-appended in config/settings.py.
+        value: http://localhost:8000
+      - key: DJANGO_DATABASE_URL
+        sync: false
+      - key: TALENT_API_URL
+        value: http://talentdesk-api:8000
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: talentdesk-redis
+          property: connectionString
+
+  # Private FastAPI service (upload, download, match, profile, JWT verification)
+  - type: pserv
+    name: talentdesk-api
+    runtime: docker
+    region: virginia
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "alembic upgrade head && uvicorn talent_api.main:app --host 0.0.0.0 --port 8000"
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: ENVIRONMENT
+        value: production
+      - key: DJANGO_SECRET_KEY
+        fromService:
+          type: web
+          name: talentdesk-web
+          envVarKey: DJANGO_SECRET_KEY
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: talentdesk-redis
+          property: connectionString
+      - key: JINA_API_KEY
+        sync: false
+      - key: JINA_EMBEDDING_MODEL
+        value: jina-embeddings-v3
+      - key: JINA_EMBEDDING_DIMENSIONS
+        value: "1024"
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.bazaarlink.ai/v1
+      - key: LLM_MODEL
+        value: qwen/qwen3.7-flash:free
+      - key: AWS_ENDPOINT_URL_S3
+        value: https://t3.storage.dev
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_REGION
+        value: auto
+      - key: BUCKET_NAME
+        value: talentdesk-resumes-prod
+
+  # Celery background worker (PDF/DOCX parsing, OCR, LLM extraction, embeddings)
+  - type: worker
+    name: talentdesk-worker
+    runtime: docker
+    region: virginia
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A talent_api.tasks.celery_app:celery_app worker --loglevel=INFO
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DJANGO_SECRET_KEY
+        fromService:
+          type: web
+          name: talentdesk-web
+          envVarKey: DJANGO_SECRET_KEY
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: talentdesk-redis
+          property: connectionString
+      - key: JINA_API_KEY
+        sync: false
+      - key: JINA_EMBEDDING_MODEL
+        value: jina-embeddings-v3
+      - key: JINA_EMBEDDING_DIMENSIONS
+        value: "1024"
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.bazaarlink.ai/v1
+      - key: LLM_MODEL
+        value: qwen/qwen3.7-flash:free
+      - key: AWS_ENDPOINT_URL_S3
+        value: https://t3.storage.dev
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_REGION
+        value: auto
+      - key: BUCKET_NAME
+        value: talentdesk-resumes-prod
