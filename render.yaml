@@ -1,15 +1,17 @@
-# Render Blueprint for TalentDesk (GitHub auto-deploy + Neon Postgres + Tigris S3)
+# $0/month Render Free Blueprint for TalentDesk
+# (GitHub auto-deploy + Neon Postgres + Tigris S3 + Render Free Redis)
 #
-# First deploy notes:
-# 1. All secret values are marked `sync: false` — enter them in Render's Blueprint prompt.
-# 2. Neon Postgres is shared across web, api, and worker (single DB, pgvector enabled).
-# 3. `web` runs Django migrations first (creating `auth_user`), which `api` references via FK.
-#    If `api` starts before `web` finishes migrating on the very first deploy, trigger one
-#    manual redeploy of `talentdesk-api` once `talentdesk-web` is live.
-# 4. Region is set to `virginia` to stay close to Neon `us-east-1`.
+# Runs Django (public :$PORT), FastAPI (internal 127.0.0.1:8001), and Celery
+# (concurrency=1, low-RAM flags) inside ONE free Render Web Service container.
+#
+# Tradeoffs on Render Free:
+# - 512 MB RAM shared across all 3 processes (fine for PDF text + API calls; heavy OCR can be tight).
+# - Spins down after 15 min idle (~30-50s wake-up on next visit).
+# - Zero code changes required later to split back into separate paid services.
 
 services:
-  # Private Redis (Celery broker + SSE resume status events)
+  # Free private Redis (Celery broker + SSE resume status events)
+  # Tip: you can also swap REDIS_URL to an external Upstash rediss:// URL if preferred.
   - type: keyvalue
     name: talentdesk-redis
     region: virginia
@@ -17,23 +19,24 @@ services:
     maxmemoryPolicy: noeviction
     ipAllowList: []
 
-  # Public Django web app (auth, dashboard, /tailor/ studio, DOCX export)
+  # Single free combined Docker Web Service (Django + FastAPI + Celery)
   - type: web
     name: talentdesk-web
     runtime: docker
     region: virginia
-    plan: starter
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: sh -c "python manage.py collectstatic --noinput && python manage.py migrate && uvicorn config.asgi:application --host 0.0.0.0 --port $PORT"
+    dockerCommand: sh scripts/start_render_free.sh
     healthCheckPath: /accounts/login/
     autoDeploy: true
     envVars:
+      - key: ENVIRONMENT
+        value: production
       - key: DJANGO_DEBUG
         value: "false"
       - key: DJANGO_SECURE_SSL_REDIRECT
-        # Render terminates TLS and redirects HTTP->HTTPS at the edge; keeping this
-        # false avoids 301 loops on Render's internal health check while cookies stay Secure.
+        # Render terminates TLS at the edge; keeping this false prevents 301 health-check loops.
         value: "false"
       - key: DJANGO_SECRET_KEY
         generateValue: true
@@ -43,95 +46,19 @@ services:
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
         # https://$RENDER_EXTERNAL_HOSTNAME is auto-appended in config/settings.py.
         value: http://localhost:8000
+      - key: TALENT_API_URL
+        value: http://127.0.0.1:8001
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: talentdesk-redis
+          property: connectionString
       - key: DJANGO_DATABASE_URL
         sync: false
-      - key: TALENT_API_URL
-        value: http://talentdesk-api:8000
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: talentdesk-redis
-          property: connectionString
-
-  # Private FastAPI service (upload, download, match, profile, JWT verification)
-  - type: pserv
-    name: talentdesk-api
-    runtime: docker
-    region: virginia
-    plan: starter
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    dockerCommand: sh -c "alembic upgrade head && uvicorn talent_api.main:app --host 0.0.0.0 --port 8000"
-    autoDeploy: true
-    envVars:
-      - key: PORT
-        value: "8000"
-      - key: ENVIRONMENT
-        value: production
-      - key: DJANGO_SECRET_KEY
-        fromService:
-          type: web
-          name: talentdesk-web
-          envVarKey: DJANGO_SECRET_KEY
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_UNPOOLED
         sync: false
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: talentdesk-redis
-          property: connectionString
-      - key: JINA_API_KEY
-        sync: false
-      - key: JINA_EMBEDDING_MODEL
-        value: jina-embeddings-v3
-      - key: JINA_EMBEDDING_DIMENSIONS
-        value: "1024"
-      - key: LLM_API_KEY
-        sync: false
-      - key: LLM_BASE_URL
-        value: https://api.bazaarlink.ai/v1
-      - key: LLM_MODEL
-        value: qwen/qwen3.7-flash:free
-      - key: AWS_ENDPOINT_URL_S3
-        value: https://t3.storage.dev
-      - key: AWS_ACCESS_KEY_ID
-        sync: false
-      - key: AWS_SECRET_ACCESS_KEY
-        sync: false
-      - key: AWS_REGION
-        value: auto
-      - key: BUCKET_NAME
-        value: talentdesk-resumes-prod
-
-  # Celery background worker (PDF/DOCX parsing, OCR, LLM extraction, embeddings)
-  - type: worker
-    name: talentdesk-worker
-    runtime: docker
-    region: virginia
-    plan: starter
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    dockerCommand: celery -A talent_api.tasks.celery_app:celery_app worker --loglevel=INFO
-    autoDeploy: true
-    envVars:
-      - key: ENVIRONMENT
-        value: production
-      - key: DJANGO_SECRET_KEY
-        fromService:
-          type: web
-          name: talentdesk-web
-          envVarKey: DJANGO_SECRET_KEY
-      - key: DATABASE_URL
-        sync: false
-      - key: DATABASE_URL_UNPOOLED
-        sync: false
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: talentdesk-redis
-          property: connectionString
       - key: JINA_API_KEY
         sync: false
       - key: JINA_EMBEDDING_MODEL
