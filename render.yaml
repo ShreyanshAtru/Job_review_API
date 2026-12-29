@@ -33,6 +33,9 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      - key: RUN_MIGRATIONS_ON_START
+        # Flip to "false" after initial deploy for faster cold starts; flip back when adding migrations.
+        value: "true"
       - key: DJANGO_DEBUG
         value: "false"
       - key: DJANGO_SECURE_SSL_REDIRECT
