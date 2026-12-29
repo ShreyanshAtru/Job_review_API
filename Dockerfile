@@ -20,5 +20,11 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY --chown=app:app . .
 USER app
 
+# Pre-collect and compress static assets once at build time so cold starts don't redo it.
+RUN DJANGO_DEBUG=false \
+    DJANGO_SECRET_KEY=build-only-not-used-at-runtime \
+    DJANGO_ALLOWED_HOSTS=localhost \
+    python manage.py collectstatic --noinput
+
 EXPOSE 8000
 CMD ["uvicorn", "talent_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
