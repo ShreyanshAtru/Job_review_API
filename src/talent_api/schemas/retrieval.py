@@ -66,6 +66,33 @@ class LLMComparisonSummary(BaseModel):
     missing_requirements: list[MissingRequirement] = Field(default_factory=list, max_length=12)
 
 
+class ScoreBreakdown(BaseModel):
+    score_v2: float | None = None
+    mandatory_matched: int = 0
+    mandatory_total: int = 0
+    preferred_matched: int = 0
+    preferred_total: int = 0
+    or_matched: int = 0
+    or_total: int = 0
+    missing_mandatory: list[str] = Field(default_factory=list)
+    missing_preferred: list[str] = Field(default_factory=list)
+
+
+class MatchFeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    match_event_id: UUID = Field(strict=False)
+    rating: Literal["up", "down"]
+    score_feel: Literal["too_high", "about_right", "too_low"]
+
+
+class MatchFeedbackResponse(BaseModel):
+    match_event_id: UUID
+    rating: Literal["up", "down"]
+    score_feel: Literal["too_high", "about_right", "too_low"]
+    feedback_at: str
+
+
 class ResumeMatch(BaseModel):
     resume_id: UUID
     display_name: str
@@ -73,6 +100,13 @@ class ResumeMatch(BaseModel):
     evidence: list[SearchHit]
     matched_skills: list[str]
     skills_to_review: list[str]
+    score_version: Literal["v1", "v2"] = "v2"
+    score_breakdown: ScoreBreakdown | None = None
+    skill_sources: dict[str, str] = Field(default_factory=dict)
+    parser_version: str | None = None
+    profile_is_stale: bool = False
+    match_event_id: UUID | None = None
+    guardrail_flags: list[str] = Field(default_factory=list)
     ai_review: LLMComparisonSummary | None = None
     ai_review_status: Literal["ok", "unconfigured", "skipped", "failed"] = "skipped"
 

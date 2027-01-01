@@ -1,6 +1,6 @@
 from shared.eval_metrics import evaluate_match, evaluate_profile
 from talent_api.core.config import Settings
-from talent_api.domain.normalization import canonical_skill
+from talent_api.domain.normalization import canonical_skill, expand_canonical_skills
 from talent_api.services.resume_profile_parser import parse_resume_profile
 from talent_api.services.resume_retrieval_service import _known_skills
 
@@ -146,6 +146,14 @@ def test_canonical_skill_strips_parenthetical_qualifiers() -> None:
     assert canonical_skill("Python(Basics)") == "Python"
     assert canonical_skill("Java(8/11/17)") == "Java"
     assert canonical_skill("AWS (EC2, S3)") == "AWS"
+
+
+def test_expanded_taxonomy_and_parent_implications() -> None:
+    jd = "Looking for REST APIs, LangGraph, Hugging Face, Vector Databases, AWS Lambda, and GitHub Actions."
+    found = _known_skills(jd)
+    assert {"REST API", "LangGraph", "HuggingFace", "Vector Databases", "AWS Lambda", "GitHub Actions"} <= found
+    expanded = expand_canonical_skills(["AWS Lambda", "GitHub Actions"])
+    assert {"AWS Lambda", "AWS", "GitHub Actions", "GitHub"} <= expanded
 
 
 def test_settings_falls_back_to_puter_token_when_llm_api_key_is_blank(monkeypatch) -> None:

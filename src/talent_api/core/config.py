@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     llm_model: str = "qwen/qwen3.7-flash:free"
     llm_timeout_seconds: float = 45.0
     llm_extract_personal_details: bool = True
+    score_v2_enabled: bool = Field(default=True, validation_alias="SCORE_V2_ENABLED")
     jwt_signing_key: str = Field(
         default="local-development-only-change-before-deploying",
         validation_alias="DJANGO_SECRET_KEY",

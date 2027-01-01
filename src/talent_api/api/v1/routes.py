@@ -1,17 +1,22 @@
+from datetime import datetime, timezone
 import json
 from typing import Annotated
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import Response
 
 from talent_api.core.auth import current_user_id
 from talent_api.core.config import Settings, get_settings
 from talent_api.db import get_session
+from talent_api.persistence.models import MatchEvent
 from talent_api.schemas.api import ResumeSummary
 from talent_api.schemas.resume import ContactInfo
 from talent_api.schemas.retrieval import (
+    MatchFeedbackRequest,
+    MatchFeedbackResponse,
     MatchRequest,
     MatchResponse,
     ResumeProfileResponse,
@@ -142,6 +147,36 @@ async def match_job_description(
         )
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Resume matching is temporarily unavailable.") from exc
+
+
+@router.post("/match/feedback", response_model=MatchFeedbackResponse, tags=["search"])
+async def submit_match_feedback(
+    request: MatchFeedbackRequest,
+    user_id: Annotated[int, Depends(current_user_id)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> MatchFeedbackResponse:
+    """Record user feedback on their own MatchEvent only."""
+    event = (
+        await session.execute(
+            select(MatchEvent).where(
+                MatchEvent.id == request.match_event_id,
+                MatchEvent.owner_user_id == user_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if event is None:
+        raise HTTPException(status_code=404, detail="Match event not found.")
+    now = datetime.now(timezone.utc)
+    event.feedback_rating = request.rating
+    event.feedback_score_feel = request.score_feel
+    event.feedback_at = now
+    await session.commit()
+    return MatchFeedbackResponse(
+        match_event_id=event.id,
+        rating=request.rating,
+        score_feel=request.score_feel,
+        feedback_at=now.isoformat(),
+    )
 
 
 @router.get("/resumes/{resume_id}/download", tags=["resumes"])

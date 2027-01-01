@@ -435,7 +435,7 @@
         <div class="rail-card score-card">
           <div class="score-head">
             <strong class="score-label {% if match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 75 %}is-ready{% elif match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 45 %}is-mid{% else %}is-low{% endif %}">
-              {% if match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 75 %}Strong fit{% elif match_eval.skill_coverage_pct is not None and match_eval.skill_coverage_pct >= 45 %}Needs work{% else %}Low match{% endif %}
+              {% if match_eval.skill_coverage_pct is None %}No skills detected{% elif match_eval.skill_coverage_pct >= 75 %}Strong fit{% elif match_eval.skill_coverage_pct >= 45 %}Needs work{% else %}Low match{% endif %}
             </strong>
             <span class="score-number">{% if match_eval.skill_coverage_pct is not None %}{{ match_eval.skill_coverage_pct|floatformat:0 }}<small> / 100</small>{% else %}—{% endif %}</span>
           </div>

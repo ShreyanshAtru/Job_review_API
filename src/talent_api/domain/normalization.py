@@ -1,8 +1,10 @@
 import re
 from datetime import date
-from typing import Any
+from typing import Any, Callable, Iterable
 
-from talent_api.domain.taxonomy import SKILL_ALIASES
+from talent_api.domain.taxonomy import SKILL_ALIASES, SKILL_PARENTS
+
+CURRENT_PARSER_PREFIX = "llm:"
 
 _YEAR_MONTH = re.compile(r"^(?P<year>\d{4})[-/](?P<month>\d{1,2})$")
 _YEAR_ONLY = re.compile(r"^\d{4}$")
@@ -54,3 +56,54 @@ def canonical_skill(raw_name: str) -> str:
     base = without_parens or normalized
     key = re.sub(r"[^a-z0-9+#.]", "", base.casefold())
     return SKILL_ALIASES.get(key, normalized)
+
+
+def expand_canonical_skills(skills: Iterable[str]) -> set[str]:
+    """Expand canonical skills with indisputable parent skills (e.g. AWS Lambda -> AWS)."""
+    expanded = {skill for skill in skills if skill}
+    for skill in list(expanded):
+        parent = SKILL_PARENTS.get(skill)
+        if parent:
+            expanded.add(parent)
+    return expanded
+
+
+def is_parser_stale(parser_version: str | None) -> bool:
+    """Return True if a stored profile was parsed by a legacy rules parser instead of LLM."""
+    ver = str(parser_version or "").strip()
+    return not ver.startswith(CURRENT_PARSER_PREFIX)
+
+
+def union_profile_and_chunk_skills(
+    profile_json: dict[str, Any] | None,
+    chunk_texts: Iterable[str],
+    skill_scanner: Callable[[str], set[str]],
+) -> tuple[set[str], dict[str, str]]:
+    """Return deterministic union of profile_json.skills and alias-scanned chunk skills.
+
+    Also expands indisputable parent skills (e.g. AWS Lambda -> AWS).
+    Returns: (canonical_skills, skill_sources) where source is one of:
+      'profile' | 'chunk_scan' | 'parent'
+    Does NOT mutate profile_json.
+    """
+    sources: dict[str, str] = {}
+    profile_skills: set[str] = set()
+    for item in ((profile_json or {}).get("skills") or []):
+        if isinstance(item, dict) and item.get("raw_name"):
+            canon = canonical_skill(str(item["raw_name"]))
+            if canon:
+                profile_skills.add(canon)
+                sources[canon] = "profile"
+
+    chunk_skills: set[str] = set()
+    for text in chunk_texts:
+        if text:
+            for canon in skill_scanner(str(text)):
+                chunk_skills.add(canon)
+                sources.setdefault(canon, "chunk_scan")
+
+    combined = expand_canonical_skills(profile_skills | chunk_skills)
+    for canon in combined:
+        sources.setdefault(canon, "parent")
+
+    return combined, sources

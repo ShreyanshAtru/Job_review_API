@@ -441,6 +441,7 @@ async def tailor_workspace(request):
                     result.get("skills_to_review") or [],
                     result.get("evidence") or [],
                     result.get("ai_review"),
+                    score_breakdown=result.get("score_breakdown"),
                 )
                 context["preview"] = build_tailored_resume_data(
                     profile,

@@ -1,0 +1,309 @@
+# Phase 0 Evaluation Cases (Schema + TODO Placeholders)
+#
+# NOTE: The 12 specific case definitions were not included in the task prompt.
+# Do NOT run real evaluation until you replace every "TODO" jd_title, jd_text,
+# and expected field with real JDs and your hand-labeled ground truth.
+#
+# Valid categories: strong | partial | weak
+# Valid section labels (from document_parser.py):
+#   general | summary | experience | skills | education | projects | certifications | awards
+# Schema per case:
+#   - id: unique string identifier
+#   - category: strong | partial | weak
+#   - jd_title: role title string
+#   - jd_text: full job description text
+#   - expected:
+#       matched_skills: list[str]      # canonical skill names from taxonomy.py
+#       missing_skills: list[str]      # canonical skill names from taxonomy.py
+#       relevant_sections: list[str]   # expected top resume sections for this JD
+#       score_range: [min, max]        # deterministic skill_coverage_pct bounds (0..100)
+
+version: "1"
+cases:
+  - id: case_01_strong_python_genai
+    category: strong
+    jd_title: "Python Engineer - GenAI"
+    jd_text: "We are looking for a skilled Python Developer with a strong background in web application development using frameworks like Django, Flask, and FastAPI. The ideal candidate should also possess hands-on experience in building Generative AI (GenAI) applications leveraging modern AI/ML libraries and frameworks such as LangGraph, LangChain, and LLMs, and integrating them with vector databases like Pinecone or PGVector. Web Development The core responsibilities for the job include the following: Design, develop, and maintain scalable RESTful APIs using Django, Flask, or FastAPI. Build and deploy modern web applications that are performant, modular, and secure. Implement API authentication and authorization using OAuth2 JWT, or session-based approaches. Work with frontend teams to integrate APIs and ensure smooth end-to-end flows. Follow CI/CD and Git-based deployment workflows using tools like GitHub/GitLab, Jenkins, or Docker. GenAI Application Development Build intelligent applications using LangGraph and LangChain for orchestrating LLM workflows. Integrate OpenAI, Anthropic, HuggingFace, or custom LLMs into production workflows. Design and optimize RAG (Retrieval Augmented Generation) pipelines using vector databases such as Pinecone, PGVector, etc. Database And Backend Integration Work with relational databases like PostgreSQL and MySQL. Write efficient and scalable queries for large-scale datasets. Experience with AWS/GCP/Azure is a plus. Requirements Minimum of 3-4 years of experience in application development using Python/django. Proficient in developing and consuming RESTful APIs. Experience with LangGraph, LangChain, and GenAI tools/workflows. Experience with LLMs (OpenAI GPT-4 Claude, Llama, etc.). Good understanding of software design principles, code modularity, and version control (Git)."
+    expected:
+      matched_skills:
+        - Python
+        - Django
+        - Flask
+        - FastAPI
+        - LangGraph
+        - LangChain
+        - LLMs
+        - RAG
+        - Vector Databases
+        - REST API
+        - CI/CD
+        - Git
+        - GitHub
+        - Docker
+        - PostgreSQL
+        - AWS
+        - HuggingFace
+      missing_skills:
+        - Pinecone
+        - pgvector
+        - MySQL
+        - Jenkins
+        - GitLab
+        - OAuth2
+        - JWT
+      relevant_sections:
+        - experience
+        - projects
+        - skills
+        - summary
+      score_range: [65, 85]
+      # Manual annotation (no LLM). Uncertain: MySQL ("PostgreSQL and MySQL" - often interchangeable),
+      # OAuth2/JWT ("or session-based"), AWS/GCP/Azure ("is a plus" - also an OR trio).
+      skill_importance:
+        mandatory:
+          - Python
+          - Generative AI
+          - LangGraph
+          - LangChain
+          - LLMs
+          - RAG
+          - Vector Databases
+          - REST API
+          - CI/CD
+          - Git
+          - PostgreSQL
+          - MySQL
+        preferred:
+          - AWS
+          - GCP
+          - Azure
+        or_groups:
+          - [Django, Flask, FastAPI]
+          - [Pinecone, pgvector]
+          - [GitHub, GitLab, Jenkins, Docker]
+          - [OpenAI API, HuggingFace]
+          - [OAuth2, JWT]
+      core_skills: [Python, LangGraph, LangChain, LLMs, RAG]
+
+  - id: case_02_strong_applied_ai
+    category: strong
+    jd_title: "AI Engineer"
+    jd_text: "We are looking for a versatile Applied AI Engineer with a strong interest in emerging AI technologies, research, experimentation, and product development. The candidate will be responsible for exploring new AI technologies, evaluating AI models and frameworks, developing proof-of-concepts, and implementing AI-powered solutions for our products. The ideal candidate should combine strong software engineering fundamentals with practical AI knowledge, research capabilities, and the ability to independently convert ideas into working solutions. Key Responsibilities: Research and explore emerging AI technologies, models, frameworks, and tools. Evaluate commercial AI platforms, APIs, and open-source AI solutions. Experiment with new AI models and technologies to identify potential product applications. Develop functional prototypes and proof-of-concepts to validate ideas. Design and develop AI-powered applications, intelligent workflows, and AI agents. Build backend services and APIs using Python and modern development frameworks. Integrate AI models and services into existing products and applications. Work with LLMs, RAG architectures, embeddings, vector databases, and agent-based systems. Evaluate AI solutions based on output quality, accuracy, reliability, latency, and cost. Optimize AI workflows and application performance. Convert successful experiments into scalable and production-ready implementations. Document research findings, technical evaluations, architecture, and implementation approaches. Continuously monitor developments in the AI ecosystem and identify opportunities for product innovation. Mandatory Skills: Strong programming skills in Python. Good understanding of AI, Machine Learning, Generative AI, and LLM fundamentals. Hands-on experience building AI-powered applications or prototypes. Experience integrating AI models and third-party APIs. Understanding of prompt engineering, embeddings, and RAG concepts. Familiarity with AI application development frameworks. Good understanding of REST APIs and backend development. Experience with Git and software engineering best practices. Strong analytical, debugging, and problem-solving skills. Preferred Skills: Exposure to open-source AI models and the Hugging Face ecosystem. Experience with frameworks such as LangChain, LangGraph, or LlamaIndex. Familiarity with PyTorch or TensorFlow. Understanding of AI agents, tool calling, and MCP. Experience with vector databases and cloud-based AI infrastructure. Familiarity with Docker and AI model deployment. Exposure to model evaluation, benchmarking, and optimization."
+    expected:
+      matched_skills:
+        - Python
+        - Generative AI
+        - LLMs
+        - LangChain
+        - LangGraph
+        - RAG
+        - Vector Databases
+        - REST API
+        - Git
+        - Docker
+        - HuggingFace
+        - MCP
+        - Prompt Engineering
+        - AWS
+      missing_skills:
+        - Machine Learning
+        - Embeddings
+        - LlamaIndex
+        - PyTorch
+        - TensorFlow
+      relevant_sections:
+        - experience
+        - projects
+        - skills
+        - summary
+      score_range: [60, 80]
+      # Manual annotation from explicit Mandatory Skills / Preferred Skills headings.
+      # Uncertain: Vector Databases/Docker appear in both duties & preferred; LangChain/LangGraph/LlamaIndex
+      # and PyTorch/TensorFlow are OR groups inside Preferred Skills.
+      skill_importance:
+        mandatory:
+          - Python
+          - Machine Learning
+          - Generative AI
+          - LLMs
+          - Prompt Engineering
+          - Embeddings
+          - RAG
+          - REST API
+          - Git
+          - Vector Databases
+        preferred:
+          - HuggingFace
+          - LangChain
+          - LangGraph
+          - LlamaIndex
+          - PyTorch
+          - TensorFlow
+          - MCP
+          - Docker
+        or_groups:
+          - [LangChain, LangGraph, LlamaIndex]
+          - [PyTorch, TensorFlow]
+      core_skills: [Python, Generative AI, LLMs, RAG]
+
+  - id: case_03_strong_backend_aws
+    category: strong
+    jd_title: "Senior Backend Developer - Python AWS"
+    jd_text: "We need a Senior Backend Developer with 4+ years Python, Django and FastAPI, building REST APIs and microservices. Must have PostgreSQL, Redis, Celery, Kafka, Docker, AWS Lambda, SQS, S3, API Gateway and CloudWatch. Experience with event-driven architecture, webhooks, third-party API integrations, CI/CD and GitHub Actions required. Kubernetes and Terraform are a plus."
+    expected:
+      matched_skills: [Python, Django, FastAPI, REST API, Microservices, PostgreSQL, Redis, Celery, Kafka, Docker, AWS, AWS Lambda, SQS, S3, CI/CD, GitHub]
+      missing_skills: [Kubernetes, Terraform]
+      relevant_sections: [experience, skills, summary, projects]
+      score_range: [75, 95]
+      # Manual annotation. "Kubernetes and Terraform are a plus."
+      skill_importance:
+        mandatory: [Python, Django, FastAPI, REST API, Microservices, PostgreSQL, Redis, Celery, Kafka, Docker, AWS, AWS Lambda, SQS, S3, API Gateway, CloudWatch, CI/CD, GitHub Actions, GitHub]
+        preferred: [Kubernetes, Terraform]
+        or_groups: []
+      core_skills: [Python, Django, FastAPI, AWS]
+
+  - id: case_04_strong_django_developer
+    category: strong
+    jd_title: "Django Developer"
+    jd_text: "Hiring Django Developer with 3+ years experience in Python, Django, Django REST Framework, PostgreSQL, REST APIs, Celery, Redis and Docker. Candidate should build scalable web applications, authentication, background jobs and third-party integrations. Knowledge of AWS, Git and CI/CD required. React experience is preferred."
+    expected:
+      matched_skills: [Python, Django, Django REST Framework, PostgreSQL, REST API, Celery, Redis, Docker, AWS, Git, CI/CD]
+      missing_skills: [React]
+      relevant_sections: [experience, projects, skills, summary]
+      score_range: [75, 95]
+      # Manual annotation. "React experience is preferred."
+      skill_importance:
+        mandatory: [Python, Django, Django REST Framework, PostgreSQL, REST API, Celery, Redis, Docker, AWS, Git, CI/CD]
+        preferred: [React]
+        or_groups: []
+      core_skills: [Python, Django, Django REST Framework]
+
+  - id: case_05_partial_python_devops
+    category: partial
+    jd_title: "Python Developer - DevOps Heavy"
+    jd_text: "We need Python Developer with Django, FastAPI, PostgreSQL and REST APIs. Mandatory skills: Kubernetes, Terraform, Ansible, Jenkins, Prometheus, Grafana and AWS EKS for deployment and infrastructure management. Candidate will own CI/CD pipelines and production infrastructure."
+    expected:
+      matched_skills: [Python, Django, FastAPI, PostgreSQL, REST API, AWS, CI/CD, Docker]
+      missing_skills: [Kubernetes, Terraform, Ansible, Jenkins, Prometheus, Grafana]
+      relevant_sections: [experience, skills, summary]
+      score_range: [40, 65]
+      # Manual annotation. Uncertain: core_skills could also include AWS EKS / Ansible.
+      skill_importance:
+        mandatory: [Python, Django, FastAPI, PostgreSQL, REST API, Kubernetes, Terraform, Ansible, Jenkins, Prometheus, Grafana, AWS EKS, AWS, CI/CD]
+        preferred: []
+        or_groups: []
+      core_skills: [Python, Kubernetes, Terraform]
+
+  - id: case_06_partial_fullstack_react
+    category: partial
+    jd_title: "Full Stack Developer - Python React"
+    jd_text: "Hiring Full Stack Developer with Python, Django, FastAPI, PostgreSQL, React, Next.js, TypeScript, Redux and Tailwind CSS. Candidate will build frontend and backend features, REST APIs, authentication and dashboards. Strong React and TypeScript experience is mandatory."
+    expected:
+      matched_skills: [Python, Django, FastAPI, PostgreSQL, REST API, JavaScript, HTML, CSS]
+      missing_skills: [React, Next.js, TypeScript, Redux, Tailwind CSS]
+      relevant_sections: [experience, projects, skills]
+      score_range: [40, 65]
+      # Manual annotation. "Strong React and TypeScript experience is mandatory."
+      skill_importance:
+        mandatory: [Python, Django, FastAPI, PostgreSQL, React, Next.js, TypeScript, Redux, Tailwind CSS, REST API]
+        preferred: []
+        or_groups: []
+      core_skills: [Python, React, TypeScript]
+
+  - id: case_07_partial_ml_engineer
+    category: partial
+    jd_title: "Machine Learning Engineer"
+    jd_text: "We need Machine Learning Engineer with Python, PyTorch, TensorFlow, scikit-learn, pandas, NumPy, model training, fine-tuning LLMs, MLOps, MLflow and deploying models on AWS SageMaker. Experience with LangChain and RAG is a plus. Strong mathematics and statistics required."
+    expected:
+      matched_skills: [Python, LangChain, RAG, LLMs, AWS]
+      missing_skills: [Machine Learning, PyTorch, TensorFlow, scikit-learn, pandas, NumPy, MLOps, MLflow, SageMaker]
+      relevant_sections: [experience, skills, projects]
+      score_range: [25, 50]
+      # Manual annotation. "Experience with LangChain and RAG is a plus."
+      # Uncertain: PyTorch/TensorFlow listed together without explicit "or".
+      skill_importance:
+        mandatory: [Machine Learning, Python, PyTorch, TensorFlow, scikit-learn, Pandas, NumPy, LLMs, MLOps, MLflow, SageMaker, AWS, Statistics]
+        preferred: [LangChain, RAG]
+        or_groups: []
+      core_skills: [Machine Learning, Python, PyTorch]
+
+  - id: case_08_partial_java_backend
+    category: partial
+    jd_title: "Backend Developer - Java Python"
+    jd_text: "Hiring Backend Developer with Java, Spring Boot, microservices, PostgreSQL, Kafka, Redis, Docker and AWS. Python and FastAPI experience is secondary for internal tools. Mandatory: Java, Spring Boot, Hibernate and Maven."
+    expected:
+      matched_skills: [Python, FastAPI, Microservices, PostgreSQL, Kafka, Redis, Docker, AWS]
+      missing_skills: [Java, Spring Boot, Hibernate, Maven]
+      relevant_sections: [experience, skills, summary]
+      score_range: [40, 65]
+      # Manual annotation. "Python and FastAPI experience is secondary for internal tools."
+      # "Mandatory: Java, Spring Boot, Hibernate and Maven."
+      skill_importance:
+        mandatory: [Java, Spring Boot, Hibernate, Maven, Microservices, PostgreSQL, Kafka, Redis, Docker, AWS]
+        preferred: [Python, FastAPI]
+        or_groups: []
+      core_skills: [Java, Spring Boot, Hibernate, Maven]
+
+  - id: case_09_weak_java_spring
+    category: weak
+    jd_title: "Java Spring Boot Developer"
+    jd_text: "We need Java Developer with 4+ years in Java, Spring Boot, Spring Security, Hibernate, Maven, MySQL, Kafka and microservices. Candidate will build enterprise banking applications. No Python required."
+    expected:
+      matched_skills: [Microservices, Kafka]
+      missing_skills: [Java, Spring Boot, Spring Security, Hibernate, Maven, MySQL]
+      relevant_sections: [experience, skills]
+      score_range: [10, 35]
+      # Manual annotation. UNCERTAIN/NEGATION: JD says "No Python required" — _known_skills still matches Python.
+      skill_importance:
+        mandatory: [Java, Spring Boot, Spring Security, Hibernate, Maven, MySQL, Kafka, Microservices]
+        preferred: []
+        or_groups: []
+      core_skills: [Java, Spring Boot]
+
+  - id: case_10_weak_frontend_react
+    category: weak
+    jd_title: "Frontend React Developer"
+    jd_text: "Hiring Frontend Developer with React, Next.js, TypeScript, Redux, Tailwind CSS, HTML, CSS and JavaScript. Candidate will build responsive UI, design systems and integrate REST APIs. Figma experience required."
+    expected:
+      matched_skills: [JavaScript, HTML, CSS, REST API]
+      missing_skills: [React, Next.js, TypeScript, Redux, Tailwind CSS, Figma]
+      relevant_sections: [projects, skills]
+      score_range: [15, 40]
+      # Manual annotation.
+      skill_importance:
+        mandatory: [React, Next.js, TypeScript, Redux, Tailwind CSS, HTML, CSS, JavaScript, REST API, Figma]
+        preferred: []
+        or_groups: []
+      core_skills: [React, Next.js, TypeScript]
+
+  - id: case_11_weak_data_analyst
+    category: weak
+    jd_title: "Data Analyst"
+    jd_text: "We need Data Analyst with SQL, Excel, Tableau, Power BI, pandas and statistics. Candidate will create dashboards, business reports and data visualization for stakeholders. Python is a plus."
+    expected:
+      matched_skills: [Python, PostgreSQL]
+      missing_skills: [SQL, Excel, Tableau, Power BI, pandas, Statistics]
+      relevant_sections: [experience, skills, education]
+      score_range: [10, 35]
+      # Manual annotation. "Python is a plus."
+      skill_importance:
+        mandatory: [SQL, Excel, Tableau, Power BI, Pandas, Statistics]
+        preferred: [Python]
+        or_groups: []
+      core_skills: [SQL, Tableau, Power BI]
+
+  - id: case_12_weak_devops
+    category: weak
+    jd_title: "DevOps Engineer"
+    jd_text: "Hiring DevOps Engineer with Kubernetes, Terraform, Ansible, Jenkins, Prometheus, Grafana, Linux, AWS EKS and CI/CD. Candidate will manage cloud infrastructure, monitoring and deployment pipelines. No application development required."
+    expected:
+      matched_skills: [AWS, Docker, CI/CD, GitHub]
+      missing_skills: [Kubernetes, Terraform, Ansible, Jenkins, Prometheus, Grafana, Linux]
+      relevant_sections: [experience, skills]
+      score_range: [20, 45]
+      # Manual annotation.
+      skill_importance:
+        mandatory: [Kubernetes, Terraform, Ansible, Jenkins, Prometheus, Grafana, Linux, AWS EKS, AWS, CI/CD]
+        preferred: []
+        or_groups: []
+      core_skills: [Kubernetes, Terraform, CI/CD]
