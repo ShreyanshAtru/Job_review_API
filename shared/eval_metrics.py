@@ -149,18 +149,93 @@ def evaluate_profile(profile: dict[str, Any], page_text: dict[int, str] | None =
     }
 
 
+def compute_score_v2(
+    present_skills: set[str] | list[str],
+    jd_requirements: dict[str, Any],
+    *,
+    preferred_weight: float = 0.3,
+) -> dict[str, Any]:
+    """Compute Score v2 Formula B from deterministic JD requirements.
+
+    score = 100 * (matched_mandatory*1.0 + matched_preferred*0.3 + matched_or_weighted)
+                / (total_mandatory*1.0 + total_preferred*0.3 + total_or_weighted)
+
+    OR groups count as 1 unit (matched if ANY member is in present_skills).
+    Group weight is 0.3 when marked preferred, else 1.0.
+    Edge case: denominator == 0 -> score is None (never 0).
+    """
+    present_norm = {" ".join(str(s).strip().casefold().split()) for s in present_skills if str(s).strip()}
+
+    mandatory = list(jd_requirements.get("mandatory") or [])
+    preferred = list(jd_requirements.get("preferred") or [])
+    or_groups: list[list[str]] = list(jd_requirements.get("or_groups") or [])
+    or_sections: list[str] = list(jd_requirements.get("or_group_sections") or [])
+
+    mand_matched_list = [s for s in mandatory if " ".join(s.strip().casefold().split()) in present_norm]
+    missing_mandatory = sorted(s for s in mandatory if " ".join(s.strip().casefold().split()) not in present_norm)
+    pref_matched_list = [s for s in preferred if " ".join(s.strip().casefold().split()) in present_norm]
+    missing_preferred = sorted(s for s in preferred if " ".join(s.strip().casefold().split()) not in present_norm)
+
+    matched_skills = set(mand_matched_list) | set(pref_matched_list)
+    or_matched = 0
+    or_earned = 0.0
+    or_possible = 0.0
+    for idx, group in enumerate(or_groups):
+        sec = or_sections[idx] if idx < len(or_sections) else "mandatory"
+        weight = preferred_weight if sec == "preferred" else 1.0
+        or_possible += weight
+        hits_in_group = [s for s in group if " ".join(s.strip().casefold().split()) in present_norm]
+        if hits_in_group:
+            or_matched += 1
+            or_earned += weight
+            matched_skills.update(hits_in_group)
+        else:
+            # Record unmatched OR group representatives in appropriate missing list.
+            label = " / ".join(group)
+            if sec == "preferred":
+                missing_preferred.append(label)
+            else:
+                missing_mandatory.append(label)
+
+    earned = len(mand_matched_list) * 1.0 + len(pref_matched_list) * preferred_weight + or_earned
+    possible = len(mandatory) * 1.0 + len(preferred) * preferred_weight + or_possible
+    score = round((earned / possible) * 100, 1) if possible > 0 else None
+
+    return {
+        "score": score,
+        "matched_skills": sorted(matched_skills),
+        "skills_to_review": [*missing_mandatory, *missing_preferred],
+        "score_breakdown": {
+            "score_v2": score,
+            "mandatory_matched": len(mand_matched_list),
+            "mandatory_total": len(mandatory),
+            "preferred_matched": len(pref_matched_list),
+            "preferred_total": len(preferred),
+            "or_matched": or_matched,
+            "or_total": len(or_groups),
+            "missing_mandatory": missing_mandatory,
+            "missing_preferred": missing_preferred,
+        },
+    }
+
+
 def evaluate_match(
     profile: dict[str, Any],
     matched_skills: list[str],
     missing_skills: list[str],
     evidence_hits: list[dict[str, Any]],
     ai_review: dict[str, Any] | None = None,
+    *,
+    score_breakdown: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute objective JD-comparison and AI-quote-grounding metrics."""
     total_jd_skills = len(matched_skills) + len(missing_skills)
-    skill_coverage_pct = (
-        round((len(matched_skills) / total_jd_skills) * 100, 1) if total_jd_skills else None
-    )
+    if score_breakdown and "score_v2" in score_breakdown:
+        skill_coverage_pct = score_breakdown.get("score_v2")
+    else:
+        skill_coverage_pct = (
+            round((len(matched_skills) / total_jd_skills) * 100, 1) if total_jd_skills else None
+        )
     relevances = [
         float(hit.get("relevance"))
         for hit in evidence_hits

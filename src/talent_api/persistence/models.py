@@ -4,8 +4,10 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -104,6 +106,59 @@ class ResumeEmbedding(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     embedding_model: Mapped[str] = mapped_column(String(80), nullable=False)
     embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MatchEvent(Base):
+    """Privacy-safe telemetry and user feedback log for every /api/v1/match call.
+
+    Stores NO raw JD text and NO raw resume text — only jd_hash (SHA-256),
+    canonical skill labels, scores, latency, guardrail flags, and user rating.
+    """
+
+    __tablename__ = "match_events"
+    __table_args__ = (
+        Index("ix_match_events_owner_created", "owner_user_id", "created_at"),
+        Index("ix_match_events_created", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("auth_user.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    resume_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("resume_records.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    jd_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    jd_length: Mapped[int] = mapped_column(Integer, nullable=False)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    score_version: Mapped[str] = mapped_column(String(16), nullable=False, default="v2")
+    parser_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    chunking_version: Mapped[str] = mapped_column(String(32), nullable=False, default="v1_section")
+    prompt_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    max_relevance: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_relevance: Mapped[float | None] = mapped_column(Float, nullable=True)
+    jd_skills_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    matched_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    missing_mandatory_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    missing_preferred_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    missing_mandatory_skills: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False, default=list
+    )
+    jd_parse_failed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    guardrail_flags: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False, default=list
+    )
+    ai_review_status: Mapped[str] = mapped_column(String(24), nullable=False, default="skipped")
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    feedback_rating: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    feedback_score_feel: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
